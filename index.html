@@ -3113,7 +3113,7 @@ function mountConstruct(el, { ab = 6, explore = false, onChange = () => { } } = 
     return `<b>Schritt 3:</b> Tippe auf die <b>${st.picks.length ? 'zweite' : 'beiden'} Schnittpunkte</b> der Kreisbögen.`;
   };
   const draw = () => {
-    el.innerHTML = `<div class="small" style="margin-bottom:6px">AB = <b>${fmt(ab)} cm</b> · <span class="muted">Schritt 1 (Strecke AB) ist schon gezeichnet</span></div>${svg()}
+    el.innerHTML = `<div class="small" style="margin-bottom:6px">AB = <b>${Math.round(ab * 10)} mm</b> <span class="muted">(= ${fmt(ab)} cm) · Schritt 1 (Strecke AB) ist schon gezeichnet</span></div>${svg()}
       <div class="cs-msg" style="margin:8px 0;font-size:17px">${say()}</div>
       ${st.locked ? '' : `<div class="ctrl" style="display:flex;justify-content:center;margin:6px 0"><label style="font-weight:800;display:flex;flex-direction:column;align-items:center">Zirkel öffnen: r = <span data-rv>${fmt(st.r)} cm</span><input type="range" data-r min="${rMin}" max="${rMax}" step="0.1" value="${st.r}" style="width:240px;accent-color:#ff9600" ${step() === 2 ? '' : 'disabled'}></label></div>
       <div class="row" style="justify-content:center">${step() === 2 ? ['A', 'B'].map(c => `<button type="button" class="btn${st.arcs.some(a => a.c === c) ? ' ghost' : ''}" data-arc="${c}" ${st.arcs.some(a => a.c === c) ? 'disabled' : ''}>Kreisbogen um ${c}</button>`).join('') : ''}${st.arcs.length ? '<button type="button" class="btn ghost" data-reset>↺ Nochmal</button>' : ''}</div>`}`;
@@ -3134,7 +3134,7 @@ function mountConstruct(el, { ab = 6, explore = false, onChange = () => { } } = 
 }
 WIDGETS.construct = el => mountConstruct(el, { ab: 6, explore: true });
 function constructTask() {
-  const ab = pick([5, 5.5, 6, 6.5, 7, 7.5, 8]); let api = null;
+  const ab = pick([4.2, 7.3, 3.7, 5, 5.5, 6, 6.4, 7, 8]); let api = null;  // 4,2 / 7,3 / 3,7 cm wie Nr. 740
   return T({ type: 'custom', q: `Konstruiere die <b>Streckensymmetrale</b> der Strecke AB mit dem Zirkel.`, answer: 'konstruiert', answerText: `Radius größer als ${fmt(ab / 2)} cm (z. B. ¾ · ${fmt(ab)} cm ≈ ${fmt(Math.round(ab * 7.5) / 10)} cm), gleich bei A und B, Schnittpunkte verbunden`, noMistake: true,
     mount(el, changed) { api = mountConstruct(el, { ab, onChange: changed || (() => { }) }); },
     check() {
@@ -3156,11 +3156,261 @@ function constructTask() {
   const old = t.gen; t.gen = L => (L >= 2 && Math.random() < 0.25 ? constructTask() : old(L));
   gen4('symmetrie', [constructTask]);
 }
+
+/* ---------- S. 190: Nr. 739 (Halbierungspunkt), 741 (Schwimmbad am Fluss), 742 (Symmetrieachse) ---------- */
+function halfPointTask() {  // Nr. 739: Strecke aus Koordinaten → Halbierungspunkt H
+  let A, B; do { A = [rnd(-5, 5), rnd(-5, 5)]; B = [A[0] + 2 * rnd(-4, 4), A[1] + 2 * rnd(-4, 4)]; } while (Math.abs(B[0]) > 6 || Math.abs(B[1]) > 6 || (A[0] === B[0] && A[1] === B[1]) || A[0] === B[0] || A[1] === B[1]);
+  const [n1, n2] = pick([['A', 'B'], ['C', 'D'], ['K', 'L'], ['M', 'N'], ['X', 'Y'], ['U', 'V']]), H = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+  return T({ type: 'point', pre: 'H =', q: `${n1} = ${pt(...A)}, ${n2} = ${pt(...B)}. Die Streckensymmetrale schneidet die Strecke ${n1}${n2} im <b>Halbierungspunkt H</b>. Gib die Koordinaten von H an.`,
+    visual: svgCoord({ min: -6, max: 6, pts: [{ x: A[0], y: A[1], label: n1 }, { x: B[0], y: B[1], label: n2 }], poly: [A, B], size: 300 }), answer: H,
+    hints: ['H liegt genau in der Mitte der Strecke – bei x UND bei y genau in der Mitte.', `x: genau in der Mitte zwischen ${sg(A[0])} und ${sg(B[0])}. y: genau in der Mitte zwischen ${sg(A[1])} und ${sg(B[1])}.`],
+    steps: [`x: von ${sg(A[0])} bis ${sg(B[0])} sind es ${Math.abs(B[0] - A[0])}, die Hälfte ist ${Math.abs(B[0] - A[0]) / 2} → x = ${sg(H[0])}`, `y: von ${sg(A[1])} bis ${sg(B[1])} sind es ${Math.abs(B[1] - A[1])}, die Hälfte ist ${Math.abs(B[1] - A[1]) / 2} → y = ${sg(H[1])}`, `<b>H = ${pt(...H)}</b> (Kontrolle im Heft: Die Streckensymmetrale geht genau durch H)`],
+    traps: [{ p: [H[1], H[0]], msg: SWAP_XY }] });
+}
+const SWAP_XY = 'Vertauscht! Zuerst kommt x (rechts/links), dann y (oben/unten).';
+function riverTask() {  // Nr. 741: Schwimmbad am Fluss, gleich weit von A und B
+  const V = [[[3, 4], [4, 3]], [[-3, 4], [4, 3]], [[-4, 3], [3, 4]], [[1, 3], [3, 1]], [[-1, 3], [3, 1]], [[-3, 1], [1, 3]], [[-2, 3], [3, 2]], [[2, 3], [-3, 2]], [[-1, 4], [4, 1]], [[-4, 1], [1, 4]], [[-2, 4], [4, 2]]];
+  const p = rnd(-2, 2), [va, vb] = shuffle(pick(V)), A = [p + va[0], va[1]], B = [p + vb[0], vb[1]];
+  if ([A, B].some(P => Math.abs(P[0]) > 6)) return riverTask();
+  const d2 = va[0] ** 2 + va[1] ** 2;
+  return T({ type: 'grid', grid: { min: -6, max: 6, pts: [{ x: A[0], y: A[1], label: 'A' }, { x: B[0], y: B[1], label: 'B' }], hl: 'x' }, answer: [p, 0],
+    q: `Die Gemeinden <b>A</b> und <b>B</b> bauen ein Schwimmbad am <b>Fluss</b> (rote Linie). Beide sollen <b>gleich weit</b> gehen. Klicke auf die Stelle am Fluss, wo das Schwimmbad hinkommt.`,
+    hints: ['Gleich weit von A und B → der Punkt liegt auf der Streckensymmetrale von AB!', 'Gesucht ist der Punkt, wo die Streckensymmetrale den Fluss schneidet. Probiere Punkte am Fluss aus: Zähle die Kästchen zu A und zu B.'],
+    steps: ['Alle Punkte, die von A und B gleich weit entfernt sind, liegen auf der <b>Streckensymmetrale</b> s<sub>AB</sub>', `s<sub>AB</sub> schneidet den Fluss bei <b>${pt(p, 0)}</b>`, `Kontrolle: Von ${pt(p, 0)} nach A: ${Math.abs(va[0])} zur Seite und ${va[1]} hinauf, nach B: ${Math.abs(vb[0])} zur Seite und ${vb[1]} hinauf – gleich lang (beide √${d2})`],
+    traps: [{ p: [Math.round((A[0] + B[0]) / 2), 0], msg: 'Fast! Aber gleich weit heißt nicht „genau unter der Mitte“ – die Streckensymmetrale steht schräg, wenn A und B verschieden hoch liegen.' }] });
+}
+function axisConceptTask() {  // Nr. 742: Symmetrieachse finden
+  const Q = [
+    ['Wie findest du die <b>Symmetrieachse</b> von zwei symmetrisch liegenden Figuren?', 'Ich konstruiere die Streckensymmetrale von zwei zusammengehörenden Eckpunkten.', ['Ich verbinde die beiden Figuren mit einer Linie.', 'Ich zeichne eine Parallele zu einer Seite.', 'Ich halbiere einen Winkel der Figur.']],
+    ['P und P′ liegen symmetrisch bezüglich der Achse s. Was gilt?', 's ist die Streckensymmetrale von PP′.', ['s ist parallel zu PP′.', 'P liegt auf s.', 's geht durch P und P′.']],
+    ['Der Punkt S liegt auf der Symmetrieachse von P und P′. Welche Aussage stimmt?', 'S ist von P und P′ gleich weit entfernt.', ['S ist näher bei P.', 'S liegt genau zwischen P und P′.', 'S ist doppelt so weit von P wie von P′ entfernt.']],
+    ['Die Streckensymmetrale von AB und die Strecke AB …', 'stehen normal aufeinander.', ['sind parallel.', 'sind gleich lang.', 'schneiden sich in A.']]];
+  const [q, a, d] = pick(Q);
+  return CHOICE(q, shuffle([a, ...d]), a, ['Denk an die Streckensymmetrale: gleich weit von beiden Punkten, normal auf die Strecke.'], [`Richtig: <b>${a}</b>`, 'Nr. 742: Konstruiere die Streckensymmetrale von zwei zusammengehörenden Eckpunkten – das ist die Symmetrieachse.']);
+}
+{
+  const t = TOPIC.symmetrie, old = t.gen;
+  t.book = 'H3 · S. 187–196 (3.2 Streckensymmetrale S. 189–190)';
+  t.gen = L => { const r = Math.random(); if (L >= 2 && r < 0.15) return halfPointTask(); if (L >= 2 && r < 0.27) return riverTask(); if (r < 0.37) return axisConceptTask(); return old(L); };
+  gen4('symmetrie', [halfPointTask, riverTask, axisConceptTask]);
+}
+</script>
+<script>
+/* ===== Symmetrie VERSTEHEN (28.11.2026) =====
+   Nicole hat große Probleme mit Symmetrie, Streckensymmetrale, Winkelsymmetrale und den Kreisbögen.
+   Deshalb: zuerst die Idee entdecken (Kreis = gleich weit, Punkte gleich weit von A und B, Falten),
+   dann erst konstruieren. Neues Thema H3.3 Winkelsymmetrale mit Konstruktion zum Selbermachen. */
+
+const tapXY = (e, svg, W, H) => { const b = svg.getBoundingClientRect(); return [(e.clientX - b.left) * W / b.width, (e.clientY - b.top) * H / b.height]; };
+const dist = (P, Q) => Math.hypot(P[0] - Q[0], P[1] - Q[1]);
+const PXCM = 40;  // 40 Pixel = 1 cm in den Entdecker-Bildern
+const cmTxt = px => fmt(Math.round(px / PXCM * 10) / 10) + ' cm';
+const ptDot = (P, col = '#1c5fb8', r = 5) => `<circle cx="${P[0]}" cy="${P[1]}" r="${r}" fill="${col}"/>`;
+const lbl = (P, t, dx = 8, dy = -8, col = '#2b2340') => `<text x="${P[0] + dx}" y="${P[1] + dy}" font-size="19" font-weight="900" fill="${col}">${t}</text>`;
+
+/* 1) Was macht der Zirkel? Jeder Punkt auf dem Kreis ist gleich weit vom Einstichpunkt entfernt. */
+WIDGETS.zirkel = el => {
+  const W = 320, H = 300, M = [160, 150]; let r = 3, P = null;
+  const draw = () => {
+    const R = r * PXCM; let g = `<circle cx="${M[0]}" cy="${M[1]}" r="${R}" fill="#fff4e0" stroke="#ff9600" stroke-width="3"/>${ptDot(M, '#2b2340')}${lbl(M, 'M', 8, 22)}`;
+    let msg = '👆 Tippe irgendwo hin – auf den Kreis, hinein oder daneben!';
+    if (P) { const d = dist(P, M), on = Math.abs(d - R) < 0.3 * PXCM, Q = on ? [M[0] + (P[0] - M[0]) * R / d, M[1] + (P[1] - M[1]) * R / d] : P, col = on ? '#16a34a' : d < R ? '#1c5fb8' : '#e5484d';
+      g += `<line x1="${M[0]}" y1="${M[1]}" x2="${Q[0]}" y2="${Q[1]}" stroke="${col}" stroke-width="3"/>${ptDot(Q, col, 7)}<text x="${(M[0] + Q[0]) / 2 + 8}" y="${(M[1] + Q[1]) / 2 - 8}" font-size="17" font-weight="900" fill="${col}">${on ? fmt(r) + ' cm' : cmTxt(d)}</text>`;
+      msg = on ? `✅ <b>Auf dem Kreis:</b> genau <b>${fmt(r)} cm</b> von M entfernt – so wie JEDER Punkt auf dem Kreis!` : d < R ? `Innen: nur ${cmTxt(d)} von M entfernt – <b>näher</b> als ${fmt(r)} cm.` : `Außen: ${cmTxt(d)} von M entfernt – <b>weiter</b> als ${fmt(r)} cm.`; }
+    el.innerHTML = `<div class="widget-hint">Der Zirkel zeichnet alle Punkte, die gleich weit von M weg sind</div><svg data-s width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="max-width:100%;cursor:crosshair">${g}</svg>
+      <div class="out" style="font-size:18px">${msg}</div><div class="ctrl">${slider('r', 'Zirkel öffnen (cm)', 1, 3.5, r, 0.5)}</div>`;
+    $('[data-s]', el).onclick = e => { P = tapXY(e, $('[data-s]', el), W, H); draw(); };
+    const s = $('input[type=range]', el); s.oninput = () => { r = +s.value; draw(); };
+  };
+  draw();
+};
+
+/* 2) Entdecken: Welche Punkte sind von A und B gleich weit entfernt? Treffer bleiben liegen → sie bilden die Streckensymmetrale */
+WIDGETS.equidist = el => {
+  const W = 320, H = 320, A = [90, 170], B = [230, 170], mx = 160; let P = null, hits = [], shown = false;
+  const draw = () => {
+    let g = `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#1c5fb8" stroke-width="3.5"/>`;
+    if (shown) g += `<line x1="${mx}" y1="8" x2="${mx}" y2="${H - 8}" stroke="#e5484d" stroke-width="2.5" stroke-dasharray="12 4 2 4"/><text x="${mx + 8}" y="26" font-size="16" font-weight="900" fill="#e5484d">s<tspan font-size="12" dy="4">AB</tspan></text><path d="M${mx},${A[1] - 14} h14 v14" fill="none" stroke="#e5484d" stroke-width="2"/>`;
+    hits.forEach(h => g += ptDot(h, '#16a34a', 6));
+    let msg = '👆 Tippe einen Punkt an, der von <b>A</b> und <b>B</b> gleich weit weg ist. Finde mindestens 4!';
+    if (P) { const a = dist(P, A), b = dist(P, B), ok = Math.abs(a - b) < 0.35 * PXCM, Q = ok ? [mx, P[1]] : P, col = ok ? '#16a34a' : '#ff9600';
+      const qa = dist(Q, A), qb = dist(Q, B);
+      g += `<line x1="${A[0]}" y1="${A[1]}" x2="${Q[0]}" y2="${Q[1]}" stroke="${col}" stroke-width="2.5"/><line x1="${B[0]}" y1="${B[1]}" x2="${Q[0]}" y2="${Q[1]}" stroke="${col}" stroke-width="2.5"/>${ptDot(Q, col, 7)}
+        <text x="${(A[0] + Q[0]) / 2 - 58}" y="${(A[1] + Q[1]) / 2}" font-size="16" font-weight="900" fill="${col}">${cmTxt(qa)}</text><text x="${(B[0] + Q[0]) / 2 + 8}" y="${(B[1] + Q[1]) / 2}" font-size="16" font-weight="900" fill="${col}">${cmTxt(qb)}</text>`;
+      msg = ok ? `✅ <b>Treffer!</b> ${cmTxt(qa)} zu A und ${cmTxt(qb)} zu B – gleich weit!` : `${cmTxt(a)} zu A, aber ${cmTxt(b)} zu B – das ist <b>näher bei ${a < b ? 'A' : 'B'}</b>. Probier weiter ${a < b ? 'rechts' : 'links'}!`; }
+    if (shown) msg = '🎉 <b>Siehst du es?</b> Alle Treffer liegen auf EINER Geraden – genau in der Mitte, normal auf AB. Das ist die <b>Streckensymmetrale</b> s<sub>AB</sub>!';
+    g += ptDot(A) + ptDot(B) + lbl(A, 'A', -24, 6) + lbl(B, 'B', 10, 6);
+    el.innerHTML = `<div class="widget-hint">Entdecker-Aufgabe · Treffer: ${hits.length}</div><svg data-s width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="max-width:100%;cursor:crosshair">${g}</svg>
+      <div class="out" style="font-size:18px">${msg}</div>${hits.length >= 4 && !shown ? '<button class="btn go" data-show>Was haben alle Treffer gemeinsam?</button>' : ''}`;
+    $('[data-s]', el).onclick = e => { if (shown) return; P = tapXY(e, $('[data-s]', el), W, H); if (Math.abs(dist(P, A) - dist(P, B)) < 0.35 * PXCM && !hits.some(h => Math.abs(h[1] - P[1]) < 14)) hits.push([mx, P[1]]); draw(); };
+    const sb = $('[data-show]', el); if (sb) sb.onclick = () => { shown = true; P = null; draw(); };
+  };
+  draw();
+};
+
+/* 3) Falten: Strecke so falten, dass A auf B liegt → die Faltlinie ist die Streckensymmetrale */
+WIDGETS.foldseg = el => {
+  const W = 320, H = 220, A = [80, 120], B = [240, 120], mx = 160; let f = false;
+  const draw = () => {
+    el.innerHTML = `<div class="widget-hint">Wie ein Blatt Papier: falte so, dass A genau auf B liegt</div>
+      <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="max-width:100%"><rect x="20" y="20" width="280" height="180" fill="#fff" stroke="#d9d2ec" stroke-width="2"/>
+      <line x1="${mx}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#1c5fb8" stroke-width="3.5"/>${ptDot(B)}${lbl(B, 'B', 8, -10)}
+      <g style="transform-origin:${mx}px 0;transform:scaleX(${f ? -1 : 1});transition:transform 1.4s ease-in-out"><rect x="20" y="20" width="140" height="180" fill="${f ? '#efe8ff' : '#fff'}" stroke="#d9d2ec" stroke-width="2" style="transition:fill 1.4s"/><line x1="${A[0]}" y1="${A[1]}" x2="${mx}" y2="${A[1]}" stroke="#1c5fb8" stroke-width="3.5"/>${ptDot(A)}<text x="${A[0] - 8}" y="${A[1] - 10}" font-size="19" font-weight="900" style="transform-origin:${A[0]}px ${A[1]}px;transform:scaleX(${f ? -1 : 1})">A</text></g>
+      <line x1="${mx}" y1="14" x2="${mx}" y2="206" stroke="#e5484d" stroke-width="2.5" stroke-dasharray="12 4 2 4" opacity="${f ? 1 : .35}"/></svg>
+      <div class="out" style="font-size:18px">${f ? '✅ A liegt genau auf B! Die <b>Faltlinie</b> ist die Streckensymmetrale: genau in der Mitte und <b>normal</b> (rechter Winkel) auf AB.' : 'Die rote Linie ist die Faltlinie.'}</div>
+      <button class="btn ${f ? 'ghost' : 'go'}" data-f>${f ? '↺ Wieder aufklappen' : '📄 Falten!'}</button>`;
+    $('[data-f]', el).onclick = () => { f = !f; draw(); };
+  };
+  draw();
+};
+
+/* 4) Falten beim Winkel: Schenkel aufeinander → Faltlinie halbiert den Winkel */
+WIDGETS.foldangle = el => {
+  const W = 320, H = 240; let deg = 70, f = false;
+  const draw = () => {
+    const S = [40 + Math.max(0, -Math.cos(deg * Math.PI / 180)) * 200, 200], r = deg * Math.PI / 180, L = 250, a2 = deg / 2, P1 = [S[0] + L, S[1]], P2 = [S[0] + L * Math.cos(r), S[1] - L * Math.sin(r)], Wd = [S[0] + 270 * Math.cos(r / 2), S[1] - 270 * Math.sin(r / 2)];
+    el.innerHTML = `<div class="widget-hint">Falte den Winkel so, dass ein Schenkel genau auf dem anderen liegt</div>
+      <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="max-width:100%">
+      ${f ? `<line x1="${S[0]}" y1="${S[1]}" x2="${P1[0]}" y2="${P1[1]}" stroke="#cfc7e2" stroke-width="2.5" stroke-dasharray="5 6"/><text x="${S[0] + 150}" y="${S[1] + 22}" font-size="14" font-weight="800" fill="#a79fc0">hier war der Schenkel</text>` : ''}
+      <line x1="${S[0]}" y1="${S[1]}" x2="${P2[0]}" y2="${P2[1]}" stroke="#2b2340" stroke-width="3.5"/>
+      <path d="M${S[0] + 50 * Math.cos(r / 2)},${S[1] - 50 * Math.sin(r / 2)} A50,50 0 0 0 ${S[0] + 50 * Math.cos(r)},${S[1] - 50 * Math.sin(r)}" fill="none" stroke="#7c4dff" stroke-width="3"/>
+      <g style="transform-origin:${S[0]}px ${S[1]}px;transform:rotate(${-a2}deg)"><g style="transform-origin:${S[0]}px ${S[1]}px;transform:scaleY(${f ? -1 : 1});transition:transform 1.4s ease-in-out"><g style="transform-origin:${S[0]}px ${S[1]}px;transform:rotate(${a2}deg)">
+        <line x1="${S[0]}" y1="${S[1]}" x2="${P1[0]}" y2="${P1[1]}" stroke="#2b2340" stroke-width="3.5"/><path d="M${S[0] + 50},${S[1]} A50,50 0 0 0 ${S[0] + 50 * Math.cos(r / 2)},${S[1] - 50 * Math.sin(r / 2)}" fill="none" stroke="#ff9600" stroke-width="3"/></g></g></g>
+      <line x1="${S[0]}" y1="${S[1]}" x2="${Wd[0]}" y2="${Wd[1]}" stroke="#e5484d" stroke-width="2.5" stroke-dasharray="12 4 2 4" opacity="${f ? 1 : .4}"/>${ptDot(S, '#2b2340')}${lbl(S, 'S', -6, 24)}
+      <text x="${S[0] + 70 * Math.cos(r * 0.75)}" y="${S[1] - 70 * Math.sin(r * 0.75) + 6}" font-size="16" font-weight="900" fill="#7c4dff">${fmt(a2)}°</text>${f ? '' : `<text x="${S[0] + 74 * Math.cos(r / 4)}" y="${S[1] - 74 * Math.sin(r / 4) + 6}" font-size="16" font-weight="900" fill="#ff9600">${fmt(a2)}°</text>`}</svg>
+      <div class="out" style="font-size:18px">${f ? `✅ Die Schenkel liegen aufeinander! Die Faltlinie teilt ${deg}° in <b>zwei gleich große Hälften</b>: ${fmt(a2)}° + ${fmt(a2)}°. Das ist die <b>Winkelsymmetrale</b> w.` : `α = <b>${deg}°</b>. Die rote Linie ist die Faltlinie.`}</div>
+      <div class="ctrl">${slider('d', 'Winkel α (Grad)', 30, 150, deg, 10)}</div><button class="btn ${f ? 'ghost' : 'go'}" data-f>${f ? '↺ Aufklappen' : '📄 Falten!'}</button>`;
+    $('[data-f]', el).onclick = () => { f = !f; draw(); };
+    const s = $('input[type=range]', el); s.oninput = () => { deg = +s.value; f = false; draw(); };
+  };
+  draw();
+};
+
+/* 5) Winkelsymmetrale konstruieren (wie Streckensymmetrale: Zirkel per Regler, Bögen, Schnittpunkt antippen) */
+function mountAngleConstruct(el, { deg = 70, onChange = () => { } } = {}) {
+  const W = 340, H = 300, S = [50 + Math.max(0, -Math.cos(deg * Math.PI / 180)) * 220, 250], r = deg * Math.PI / 180, u1 = [1, 0], u2 = [Math.cos(r), -Math.sin(r)], L = 270, wdir = [Math.cos(r / 2), -Math.sin(r / 2)];
+  const st = { r1: 2.5, r2: 2, arcS: null, arcs: [], pick: false, done: false, locked: false };
+  const Pa = () => [S[0] + u1[0] * st.arcS * PXCM, S[1]], Pb = () => [S[0] + u2[0] * st.arcS * PXCM, S[1] + u2[1] * st.arcS * PXCM];
+  const halfAB = () => st.arcS * Math.sin(r / 2);  // halbe Strecke zwischen den zwei Schnittpunkten (cm)
+  const Wpt = () => { const d = st.arcS * Math.cos(r / 2), h = Math.sqrt(Math.max(0, st.arcs[0].r ** 2 - halfAB() ** 2)); return [S[0] + wdir[0] * (d + h) * PXCM, S[1] + wdir[1] * (d + h) * PXCM]; };
+  const sameR = () => st.arcs.length === 2 && st.arcs[0].r === st.arcs[1].r, meets = () => st.arcs.length === 2 && st.arcs[0].r > halfAB() + 0.05;
+  const arc = (C, R, from, to) => { const p1 = [C[0] + R * Math.cos(from), C[1] - R * Math.sin(from)], p2 = [C[0] + R * Math.cos(to), C[1] - R * Math.sin(to)]; return `<path d="M${p1[0]},${p1[1]} A${R},${R} 0 0 0 ${p2[0]},${p2[1]}" fill="none" stroke="#ff9600" stroke-width="2.5"/>`; };
+  const step = () => st.arcS === null ? 1 : st.arcs.length < 2 ? 2 : !st.done ? 3 : 4;
+  const svg = () => {
+    let g = `<line x1="${S[0]}" y1="${S[1]}" x2="${S[0] + L}" y2="${S[1]}" stroke="#2b2340" stroke-width="3.5"/><line x1="${S[0]}" y1="${S[1]}" x2="${S[0] + u2[0] * L}" y2="${S[1] + u2[1] * L}" stroke="#2b2340" stroke-width="3.5"/>`;
+    if (st.arcS !== null) { g += arc(S, st.arcS * PXCM, -0.25, r + 0.25) + ptDot(Pa(), '#ff9600', 6) + ptDot(Pb(), '#ff9600', 6) + lbl(Pa(), 'A', -6, 26) + lbl(Pb(), 'B', -26, -4); }
+    else if (!st.locked) g += `<circle cx="${S[0]}" cy="${S[1]}" r="${st.r1 * PXCM}" fill="none" stroke="#ff9600" stroke-opacity=".3" stroke-dasharray="4 5"/>`;
+    st.arcs.forEach(a => { const C = a.c === 'A' ? Pa() : Pb(), base = Math.atan2(-(Wpt()[1] - C[1]), Wpt()[0] - C[0]); g += arc(C, a.r * PXCM, base - 0.55, base + 0.55); });
+    if (step() === 2 && !st.locked) [Pa(), Pb()].forEach(C => g += `<circle cx="${C[0]}" cy="${C[1]}" r="${st.r2 * PXCM}" fill="none" stroke="#ff9600" stroke-opacity=".25" stroke-dasharray="4 5"/>`);
+    if (st.done) { const E = [S[0] + wdir[0] * 300, S[1] + wdir[1] * 300]; g += `<line x1="${S[0]}" y1="${S[1]}" x2="${E[0]}" y2="${E[1]}" stroke="#e5484d" stroke-width="2.5" stroke-dasharray="12 4 2 4"/>${ptDot(Wpt(), '#e5484d', 6)}<text x="${S[0] + wdir[0] * 250 + 6}" y="${S[1] + wdir[1] * 250 + 22}" font-size="18" font-weight="900" fill="#e5484d">w</text>`; }
+    g += ptDot(S, '#2b2340') + lbl(S, 'S', -8, 24);
+    return `<svg data-cs width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="max-width:100%;touch-action:manipulation;cursor:crosshair">${g}</svg>`;
+  };
+  const say = () => {
+    if (st.done) return `✅ <b>Fertig!</b> w ist die Winkelsymmetrale: sie teilt ${deg}° in zweimal ${fmt(deg / 2)}°.`;
+    if (step() === 1) return '<b>Schritt 1:</b> Stich in den Scheitel <b>S</b> ein und zeichne einen Kreisbogen, der <b>beide Schenkel</b> schneidet.';
+    if (step() === 2) return '<b>Schritt 2:</b> Stich in <b>A</b> und in <b>B</b> ein und zeichne zwei Kreisbögen mit <b>gleichem</b> Radius, die sich im Winkel schneiden.';
+    if (!sameR()) return '⚠️ Die zwei Kreisbögen um A und B haben <b>verschiedene</b> Radien! Tippe auf „Nochmal“.';
+    if (!meets()) return `⚠️ Die Bögen um A und B <b>schneiden sich nicht</b> – öffne den Zirkel weiter (mehr als ${fmt(Math.ceil(halfAB() * 10) / 10)} cm). Tippe auf „Nochmal“.`;
+    return '<b>Schritt 3:</b> Tippe auf den <b>Schnittpunkt</b> der beiden Bögen. Dann verbinde ich ihn mit S.';
+  };
+  const draw = () => {
+    const k = step(), key = k === 1 ? 'r1' : 'r2';
+    el.innerHTML = `${svg()}<div class="cs-msg" style="margin:8px 0;font-size:17px">${say()}</div>
+      ${st.locked || k > 2 ? '' : `<div class="ctrl" style="display:flex;justify-content:center"><label style="font-weight:800;display:flex;flex-direction:column;align-items:center">Zirkel öffnen: r = <span data-rv>${fmt(st[key])} cm</span><input type="range" data-r min="${k === 1 ? 1.5 : 0.5}" max="${k === 1 ? 4 : 3.5}" step="0.1" value="${st[key]}" style="width:240px;accent-color:#ff9600"></label></div>`}
+      ${st.locked ? '' : `<div class="row" style="justify-content:center">${k === 1 ? '<button type="button" class="btn" data-s>Kreisbogen um S</button>' : ''}${k === 2 ? ['A', 'B'].map(c => `<button type="button" class="btn${st.arcs.some(a => a.c === c) ? ' ghost' : ''}" data-arc="${c}" ${st.arcs.some(a => a.c === c) ? 'disabled' : ''}>Kreisbogen um ${c}</button>`).join('') : ''}${st.arcS !== null ? '<button type="button" class="btn ghost" data-reset>↺ Nochmal</button>' : ''}</div>`}`;
+    const rr = $('[data-r]', el); if (rr) rr.oninput = () => { st[key] = +rr.value; $('[data-rv]', el).textContent = fmt(st[key]) + ' cm'; $('[data-cs]', el).outerHTML = svg(); bind(); };
+    const sb = $('[data-s]', el); if (sb) sb.onclick = () => { st.arcS = st.r1; st.r2 = Math.max(st.r2, Math.round((halfAB() + 0.8) * 10) / 10); draw(); onChange(st); };
+    $$('[data-arc]', el).forEach(b => b.onclick = () => { st.arcs.push({ c: b.dataset.arc, r: st.r2 }); draw(); onChange(st); });
+    const rs = $('[data-reset]', el); if (rs) rs.onclick = () => { Object.assign(st, { arcS: null, arcs: [], done: false }); draw(); onChange(st); };
+    bind();
+  };
+  const bind = () => { const sv = $('[data-cs]', el); sv.onclick = e => {
+    if (st.locked || step() !== 3 || !sameR() || !meets()) return;
+    if (dist(tapXY(e, sv, W, H), Wpt()) > 26) { toast('Tippe genau auf den Punkt, wo sich die zwei Bögen <b>schneiden</b> 🎯'); return; }
+    st.done = true; draw(); onChange(st);
+  }; };
+  draw();
+  return { st, sameR, meets, halfAB, lock() { st.locked = true; draw(); }, solve() { st.arcS = 3; st.arcs = [{ c: 'A', r: 3 }, { c: 'B', r: 3 }]; st.done = true; st.locked = true; draw(); } };
+}
+WIDGETS.constructAngle = el => mountAngleConstruct(el, { deg: 70 });
+
+function angleConstructTask() {
+  const deg = pick([50, 60, 70, 80, 90, 100, 110]); let api = null;
+  return T({ type: 'custom', q: `Konstruiere die <b>Winkelsymmetrale</b> des Winkels α = ${deg}° mit dem Zirkel.`, answer: 'konstruiert', answerText: 'Bogen um S → A und B; um A und B Bögen mit gleichem Radius; Schnittpunkt mit S verbinden', noMistake: true,
+    mount(el, changed) { api = mountAngleConstruct(el, { deg, onChange: changed || (() => { }) }); },
+    check() {
+      const { st } = api;
+      if (st.arcS === null) return { empty: true, msg: 'Zeichne zuerst den Kreisbogen um S ⭕' };
+      if (st.arcs.length < 2) return { empty: true, msg: 'Jetzt noch die Kreisbögen um A und um B ⭕' };
+      if (!api.sameR()) return { ok: false, trap: { msg: 'Die Kreisbögen um A und B brauchen den GLEICHEN Radius!' } };
+      if (!api.meets()) return { ok: false, trap: { msg: 'Die Bögen um A und B schneiden sich nicht – der Zirkel muss weiter offen sein.' } };
+      if (!st.done) return { empty: true, msg: 'Tippe noch auf den Schnittpunkt der beiden Bögen 🎯' };
+      return { ok: true };
+    },
+    reveal(ok) { if (ok) api.lock(); else api.solve(); },
+    hints: ['Schritt 1: Kreisbogen um den Scheitel S – er muss BEIDE Schenkel schneiden (A und B).', 'Schritt 2: Um A und B je einen Bogen mit GLEICHEM Radius. Schritt 3: Schnittpunkt antippen.'],
+    steps: ['1. Kreisbogen um S → schneidet die Schenkel in A und B', '2. Um A und um B je einen Kreisbogen mit gleichem Radius → sie schneiden sich in einem Punkt', '3. Diesen Punkt mit S verbinden (strichpunktiert) und mit w beschriften'] });
+}
+
+/* Bild: Winkel mit drei Kandidaten-Linien (nur eine halbiert den Winkel) */
+function svgAngleLines(deg, ks) {
+  const S = [40 + Math.max(0, -Math.cos(deg * Math.PI / 180)) * 210, 220], r = deg * Math.PI / 180, L = 250; let g = `<line x1="${S[0]}" y1="${S[1]}" x2="${S[0] + L}" y2="${S[1]}" stroke="#2b2340" stroke-width="3.5"/><line x1="${S[0]}" y1="${S[1]}" x2="${S[0] + L * Math.cos(r)}" y2="${S[1] - L * Math.sin(r)}" stroke="#2b2340" stroke-width="3.5"/>`;
+  ks.forEach(([f, n], i) => { const a = r * f, E = [S[0] + 235 * Math.cos(a), S[1] - 235 * Math.sin(a)], col = ['#e5484d', '#1c5fb8', '#16a34a'][i]; g += `<line x1="${S[0]}" y1="${S[1]}" x2="${E[0]}" y2="${E[1]}" stroke="${col}" stroke-width="2.5" stroke-dasharray="10 5"/><text x="${E[0] + 4}" y="${E[1] - 4}" font-size="19" font-weight="900" fill="${col}">${n}</text>`; });
+  return `<svg width="320" height="250" viewBox="0 0 320 250" style="max-width:100%">${g}${ptDot(S, '#2b2340')}</svg>`;
+}
+
+/* ---------- Neues Thema: Winkelsymmetrale ---------- */
+upsert({ id: 'winkelsym', icon: '📐', title: 'Winkelsymmetrale', desc: 'Winkel halbieren – durch Falten verstehen, mit dem Zirkel konstruieren', group: 'H', book: 'H3.3 · Winkelsymmetrale',
+  lesson: [
+    { h: 'Einen Winkel halbieren', html: `<div class="story">🍕 Zwei Kinder teilen sich ein Pizzastück gerecht: Der Schnitt muss den Winkel genau in <b>zwei gleich große Hälften</b> teilen. Diese Schnittlinie heißt <b>Winkelsymmetrale</b> w.</div>
+      <div class="merke">Die <b>Winkelsymmetrale</b> w teilt einen Winkel in <b>zwei gleich große</b> Winkel.<br>α = 80° → zweimal 40° &nbsp;·&nbsp; α = 130° → zweimal 65°</div>`, widget: 'foldangle' },
+    { h: 'Warum Kreisbögen?', html: `<p>Der Zirkel zeichnet alle Punkte, die <b>gleich weit</b> vom Einstichpunkt weg sind. Genau das brauchen wir: Wir wollen etwas finden, das von zwei Dingen <b>gleich weit</b> entfernt ist.</p>`, widget: 'zirkel' },
+    { h: 'Konstruktion in 3 Schritten', html: `<div class="merke"><b>1.</b> Stich in den Scheitel <b>S</b> ein. Zeichne einen Kreisbogen, der <b>beide Schenkel</b> schneidet → Punkte <b>A</b> und <b>B</b>.<br><b>2.</b> Stich in <b>A</b> ein, dann in <b>B</b>: zwei Kreisbögen mit <b>gleichem Radius</b>, die sich im Winkel schneiden.<br><b>3.</b> Verbinde diesen <b>Schnittpunkt mit S</b> (strichpunktiert) und beschrifte mit <b>w</b>.</div>
+      <div class="oops">Bei Schritt 2 den Zirkel verstellen – dann liegt w schief! Zirkel einstellen und für A und B gleich lassen.</div>
+      <p>💡 Das ist fast wie bei der Streckensymmetrale: Schritt 2 und 3 machen genau das mit A und B!</p>` },
+    { h: 'Probier es selbst!', html: '<p>Mach die Konstruktion Schritt für Schritt. Euli prüft mit.</p>', widget: 'constructAngle' },
+  ],
+  gen(L) {
+    const r = Math.random();
+    if (L === 1 && r < 0.5) { const a = pick([40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 36, 84, 126]);
+      return T({ q: `α = <b>${a}°</b>. Die Winkelsymmetrale teilt α. Wie groß ist <b>jede Hälfte</b>?`, answer: a / 2, unit: '°', visual: svgAngleLines(a, [[0.5, 'w']]), hints: ['Winkelsymmetrale = Winkel halbieren.', `${a}° : 2 = ?`], steps: [`${a}° : 2 = <b>${fmt(a / 2)}°</b>`, `Probe: ${fmt(a / 2)}° + ${fmt(a / 2)}° = ${a}° ✔`], traps: [{ v: a * 2, msg: 'Halbieren heißt durch 2 teilen, nicht mal 2!' }, { v: 180 - a, msg: 'Das wäre der Nebenwinkel. Gesucht ist die HÄLFTE von α.' }] }); }
+    if (L === 1 || r < 0.3) { const deg = pick([60, 70, 80, 90, 100, 110]), ks = shuffle([[0.5, ''], [0.25, ''], [0.75, '']]).map((k, i) => [k[0], 'abc'[i]]), right = ks.find(k => k[0] === 0.5)[1];
+      return CHOICE('Welche Linie ist die <b>Winkelsymmetrale</b>?', ['a', 'b', 'c'], right, ['Die Winkelsymmetrale teilt den Winkel in zwei GLEICH große Teile.', 'Welche Linie liegt genau in der Mitte zwischen den Schenkeln?'], [`Linie <b>${right}</b> liegt genau in der Mitte – sie teilt ${deg}° in zweimal ${deg / 2}°`], { visual: svgAngleLines(deg, ks) }); }
+    if (r < 0.55) { const h = pick([15, 20, 25, 30, 35, 40, 45, 55, 65, 70, 75]);
+      return T({ q: `Die Winkelsymmetrale teilt α in zwei Winkel mit je <b>${h}°</b>. Wie groß ist <b>α</b>?`, answer: 2 * h, unit: '°', hints: ['Die zwei Hälften sind gleich groß und ergeben zusammen α.'], steps: [`α = ${h}° + ${h}° = <b>${2 * h}°</b>`], traps: [{ v: h / 2, msg: 'Umgekehrt! α ist doppelt so groß wie eine Hälfte.' }] }); }
+    if (r < 0.75) { const s = rnd(0, 2), S3 = ['Kreisbogen um S, der beide Schenkel schneidet (→ A und B)', 'um A und B Kreisbögen mit gleichem Radius', 'Schnittpunkt mit S verbinden und mit w beschriften'];
+      return CHOICE(`Was ist bei der Konstruktion der Winkelsymmetrale der <b>${s + 1}. Schritt</b>?`, shuffle([...S3, 'den Winkel mit dem Geodreieck messen und durch 2 teilen']), S3[s], ['Zuerst um den Scheitel, dann um die zwei neuen Punkte, zuletzt verbinden.'], S3.map((x, i) => `${i + 1}. ${x}`)); }
+    return angleConstructTask();
+  } });
+{ // Thema in den Lernpfad direkt nach Symmetrie einordnen
+  const t = TOPICS.pop(), i = TOPICS.findIndex(x => x.id === 'symmetrie'); TOPICS.splice(i + 1, 0, t); TOPIC.winkelsym = t;
+  gen4('winkelsym', [angleConstructTask, () => TOPIC.winkelsym.gen(3), () => TOPIC.winkelsym.gen(2)]);
+}
+
+/* ---------- Symmetrie-Erklärung: zuerst VERSTEHEN, dann konstruieren ---------- */
+{
+  const t = TOPIC.symmetrie, i = t.lesson.findIndex(l => /konstruieren/.test(l.h));
+  t.lesson.splice(i, 0,
+    { h: 'Der Zirkel: alles gleich weit weg', html: `<p>Bevor wir konstruieren, ein Geheimnis: Ein <b>Kreis</b> (oder ein Stück davon, ein <b>Kreisbogen</b>) besteht aus <b>allen</b> Punkten, die <b>gleich weit</b> vom Einstichpunkt entfernt sind.</p>`, widget: 'zirkel' },
+    { h: 'Entdecke: gleich weit von A und B', html: `<p>Wo liegen alle Punkte, die von <b>A</b> und von <b>B</b> genau <b>gleich weit</b> entfernt sind? Finde es selbst heraus!</p>`, widget: 'equidist' },
+    { h: 'Falten statt rechnen', html: `<p>Mit Papier geht es ganz ohne Zirkel: Falte so, dass <b>A genau auf B</b> liegt. Die Faltlinie ist die Streckensymmetrale!</p><p class="small muted">✂️ Probier es auch mit einem echten Blatt: zwei Punkte zeichnen, durchs Licht schauen, falten.</p>`, widget: 'foldseg' },
+    { h: 'Warum funktioniert der Zirkel-Trick?', html: `<div class="row" style="justify-content:center">${typeof svgPerp === 'function' ? svgPerp() : ''}</div>
+      <div class="merke">Der Bogen um A: alle Punkte <b>r cm von A</b> weg.<br>Der Bogen um B: alle Punkte <b>r cm von B</b> weg.<br>Wo sich die Bögen <b>schneiden</b>, ist ein Punkt <b>r cm von A UND r cm von B</b> weg – also <b>gleich weit</b>!<br>Zwei solche Punkte → mit dem Lineal verbinden → fertig ist die Streckensymmetrale.</div>
+      <div class="oops">Darum muss der Radius bei A und B <b>gleich</b> sein – sonst ist der Schnittpunkt nicht gleich weit weg!</div>` });
+}
+
+/* ---------- Schulstand: Winkelsymmetrale dazu ---------- */
+BOOK.examDefault = { date: '2027-01-11', name: '2. Schularbeit', topics: ['symmetrie', 'winkelsym', 'teilbar', 'primzahlen', 'ggtkgv', 'ganz', 'ganzrech', 'winkel', 'parallelwinkel', 'koordinaten'] };
+BOOK.examVer = 4;
+BOOK.defaultFocus = ['symmetrie', 'winkelsym', 'winkel', 'ganzrech', 'ganz', 'teilbar', 'ggtkgv', 'koordinaten'];
+BOOK.focusVer = 5;
+BOOK.boost = Object.assign({}, BOOK.boost, { symmetrie: 2, winkelsym: 2, winkel: 1.5 });
 </script>
 <script>
 /* ===== Mathe mit Euli – App-Logik ===== */
 const KEY = 'matheLehrer.v1';
-const APP_VER = '18.11.2026 19:59';
+const APP_VER = '28.11.2026 09:18';
 const AVATARS = ['🦊', '🐱', '🐼', '🦄', '🐰', '🐯', '🐸', '🐨', '🦋', '🐬', '🌸', '⭐'];
 const TITLES = ['Zahlen-Entdeckerin', 'Rechen-Lehrling', 'Bruch-Bändigerin', 'Mathe-Detektivin', 'Formel-Forscherin', 'Gleichungs-Heldin', 'Geometrie-Genie', 'Mathe-Profi', 'Mathe-Meisterin', 'Mathe-Legende'];
 const PRAISE = ['Super gemacht! 🌟', 'Richtig! Du bist spitze! 🎉', 'Genau so! 💪', 'Perfekt! ✨', 'Klasse, das sitzt! 🙌', 'Wow, richtig! 🚀', 'Bravo! 🦉', 'Toll gerechnet! 🧠'];
@@ -3726,6 +3976,10 @@ function examTopicToday() {
 }
 // Was bei der Schularbeit auf Papier kommt und die App nicht abprüfen kann
 const PAPER = [
+  ['📄', '<b>Falten verstehen:</b> Auf ein Blatt zwei Punkte A und B zeichnen, so falten, dass A genau auf B liegt, Faltlinie nachzeichnen → das ist die Streckensymmetrale. Dann einen Winkel aufs Blatt zeichnen und so falten, dass die Schenkel aufeinander liegen → Winkelsymmetrale. Mit dem Geodreieck nachmessen: beide Hälften gleich groß?', 'H3.2–3.3'],
+  ['📐', '<b>Winkelsymmetrale konstruieren:</b> α = 70° und α = 120° zeichnen, Bogen um S, Bögen um A und B mit gleichem Radius, Schnittpunkt mit S verbinden, w beschriften. Kontrolle mit dem Geodreieck: 35° + 35° bzw. 60° + 60°', 'H3.3'],
+  ['📍', 'Nr. 739 a–c: Strecke einzeichnen, Streckensymmetrale konstruieren, Halbierungspunkt H ablesen. Lösungen: a) H = (−2|−1) · b) H = (−2|−1) · c) H = (2|−2) · d) (1|−2) · e) (3|−2) · f) (−2|−1)', 'Nr. 739'],
+  ['🏊', 'Nr. 741 Schwimmbad: Strecke AB im Buch abzeichnen, Streckensymmetrale konstruieren – wo sie den Fluss schneidet, kommt das Bad hin (gleich weit von A und B)', 'Nr. 741'],
   ['📐', '<b>Streckensymmetrale konstruieren</b> (S. 189): Strecke AB = 6 cm, Radius ≈ ¾ von AB, Schnittpunkte strichpunktiert verbinden, s<sub>AB</sub> beschriften, rechten Winkel einzeichnen', 'S. 189'],
   ['🗺️', 'Nr. 738: Streckensymmetrale von P = (8|−2) und Q = (3|2) im Koordinatensystem konstruieren. Dann 2 Punkte auf s<sub>PQ</sub> markieren und nachmessen: gleich weit von P und Q?', 'Nr. 738'],
   ['🔺', 'Wie Schularbeit Nr. 15: X = (−2|4), Y = (−6|−4), Z = (7|−2) eintragen, Dreieck zeichnen, α = ∢YXZ, β = ∢ZYX, γ = ∢XZY einzeichnen (<b>mittlerer Buchstabe = Ecke!</b>) und messen. Lösung: α ≈ 83°, β ≈ 55°, γ ≈ 42° – zusammen 180°', 'SA Nr. 15'],
