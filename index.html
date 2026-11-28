@@ -3408,9 +3408,87 @@ BOOK.focusVer = 5;
 BOOK.boost = Object.assign({}, BOOK.boost, { symmetrie: 2, winkelsym: 2, winkel: 1.5 });
 </script>
 <script>
+/* ---------- Wiederholung S. 189–192 – Schwerpunkt Streckensymmetrale ---------- */
+
+// Welche der drei Linien ist die Streckensymmetrale? (normal UND durch die Mitte)
+function svgWhichLine(th, lines) {
+  const C = [150, 115], R = 78, u = [Math.cos(th), Math.sin(th)], P = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k];
+  const A = P(C, u, -R), B = P(C, u, R), f = v => v.toFixed(1);
+  const L = lines.map(({ p, d, name, col }) => { const a = P(p, d, -100), b = P(p, d, 100);
+    return `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${col}" stroke-width="2.5" stroke-dasharray="12 4 2 4"/><text x="${f(b[0] + 6)}" y="${f(b[1] + 4)}" font-size="18" font-weight="900" fill="${col}">${name}</text>`; }).join('');
+  return `<svg width="320" height="240" viewBox="-10 0 320 240" style="max-width:100%">${L}
+    <line x1="${f(A[0])}" y1="${f(A[1])}" x2="${f(B[0])}" y2="${f(B[1])}" stroke="#1c5fb8" stroke-width="3.5"/><circle cx="${f(A[0])}" cy="${f(A[1])}" r="5" fill="#1c5fb8"/><circle cx="${f(B[0])}" cy="${f(B[1])}" r="5" fill="#1c5fb8"/>
+    <text x="${f(A[0] - 22)}" y="${f(A[1] - 6)}" font-size="19" font-weight="900">A</text><text x="${f(B[0] + 8)}" y="${f(B[1] - 6)}" font-size="19" font-weight="900">B</text></svg>`;
+}
+function whichLineTask() {
+  const th = pick([0, 0, 0.25, -0.3, 0.45, -0.5]), u = [Math.cos(th), Math.sin(th)], n = [-u[1], u[0]], C = [150, 115];
+  const rot = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
+  const sh = pick([-1, 1]) * pick([30, 38]);
+  const kinds = [
+    { k: 'ok', p: C, d: n },
+    { k: 'schief', p: C, d: rot(n, pick([-1, 1]) * 0.5) },
+    { k: 'daneben', p: [C[0] + u[0] * sh, C[1] + u[1] * sh], d: n },
+  ];
+  const names = shuffle(['a', 'b', 'c']), cols = ['#e5484d', '#8e44ad', '#0f9d58'];
+  kinds.forEach((x, i) => { x.name = names[i]; x.col = cols[i]; });
+  const lines = [...kinds].sort((x, y) => x.name.localeCompare(y.name));
+  const nm = k => kinds.find(x => x.k === k).name;
+  return CHOICE(`Nur <b>eine</b> der strichpunktierten Linien ist die Streckensymmetrale s<sub>AB</sub>. Welche?`, ['a', 'b', 'c'], nm('ok'),
+    ['Die Streckensymmetrale muss ZWEI Dinge erfüllen. Welche?', 'Sie geht genau durch die <b>Mitte</b> von AB UND steht <b>normal</b> (rechter Winkel ∟) auf AB.'],
+    [`<b>${nm('ok')}</b> geht durch die Mitte und steht normal auf AB ✅`, `${nm('schief')} geht zwar durch die Mitte, ist aber schief – kein rechter Winkel`, `${nm('daneben')} steht zwar normal, geht aber nicht durch die Mitte`],
+    { visual: svgWhichLine(th, lines), traps: [
+      { v: nm('schief'), msg: `Linie ${nm('schief')} geht durch die Mitte – aber sie ist <b>schief</b>. Die Streckensymmetrale muss <b>normal</b> (∟) auf AB stehen.` },
+      { v: nm('daneben'), msg: `Linie ${nm('daneben')} steht normal auf AB – aber sie geht <b>nicht durch die Mitte</b>. Miss nach: Ist sie von A und B gleich weit weg?` }] });
+}
+
+function halfLenTask() {  // AB → AM und umgekehrt
+  const half = rnd(15, 48) / 10, AB = Math.round(half * 20) / 10, M = pick(['M', 'H']);
+  if (Math.random() < 0.6) return T({ q: `AB ist <b>${fmt(AB)} cm</b> lang. Die Streckensymmetrale s<sub>AB</sub> schneidet AB im Punkt ${M}. Wie lang ist A${M}?`, answer: half, unit: 'cm', visual: svgPerp(),
+    hints: ['Die Streckensymmetrale halbiert die Strecke – sie geht genau durch die Mitte.'], steps: [`s<sub>AB</sub> teilt AB in zwei gleich lange Teile`, `${fmt(AB)} : 2 = <b>${fmt(half)} cm</b>`], traps: [{ v: AB, msg: `Das ist die ganze Strecke. ${M} liegt genau in der Mitte – also nur die Hälfte!` }] });
+  return T({ q: `Die Streckensymmetrale s<sub>AB</sub> schneidet AB im Punkt ${M}. A${M} ist <b>${fmt(half)} cm</b> lang. Wie lang ist die ganze Strecke AB?`, answer: AB, unit: 'cm', visual: svgPerp(),
+    hints: [`${M} ist genau die Mitte. A${M} ist also nur die Hälfte von AB.`], steps: [`A${M} = ${M}B = ${fmt(half)} cm`, `AB = ${fmt(half)} · 2 = <b>${fmt(AB)} cm</b>`], traps: [{ v: half / 2, msg: 'Andersrum! AB ist die GANZE Strecke – also doppelt so lang wie A' + M + '.' }] });
+}
+
+function symFactTask() {  // Wissensfragen, die im Test gerne kommen
+  const Q = [
+    ['Wie viele Punkte gibt es, die von A und B <b>gleich weit</b> entfernt sind?', 'unendlich viele – alle Punkte auf der Streckensymmetrale', ['genau 1 – die Mitte', 'genau 2 – die Schnittpunkte der Bögen', 'keinen']],
+    ['Welchen Winkel bilden die Strecke AB und ihre Streckensymmetrale?', '90° (rechter Winkel)', ['45°', '180°', 'Das ist jedes Mal anders.']],
+    ['Lea zeichnet um A einen Bogen mit r = 3 cm und um B einen mit r = 4 cm. Was ist falsch?', 'Die Radien müssen gleich groß sein.', ['Nichts – das passt so.', 'Sie muss zuerst um B zeichnen.', 'Der Radius muss genau so lang wie AB sein.']],
+    ['AB = 6 cm. Tom nimmt den Radius 2 cm. Was passiert?', 'Die Bögen schneiden sich nicht – r muss größer als 3 cm sein.', ['Es klappt, die Linie wird nur kürzer.', 'Die Bögen schneiden sich genau einmal.', 'Die Streckensymmetrale wird schief.']],
+    ['Wie zeichnet man die Streckensymmetrale im Heft?', 'strichpunktiert (– · – · –) und mit Namen beschriftet', ['ganz dick mit Filzstift', 'punktiert und ohne Namen', 'nur die zwei Schnittpunkte, ohne Linie']],
+    ['Wofür braucht man bei der Konstruktion den <b>Zirkel</b>?', 'für die zwei Kreisbögen mit gleichem Radius um A und B', ['um den rechten Winkel zu messen', 'um die Strecke AB abzumessen und zu halbieren', 'gar nicht – nur das Geodreieck']],
+  ];
+  const [q, a, d] = pick(Q);
+  return CHOICE(q, shuffle([a, ...d]), a, ['Denk an die drei Regeln: gleich weit von A und B · normal auf AB · durch die Mitte.'], [`Richtig: <b>${a}</b>`]);
+}
+
+const REP = [  // eine Runde = 12 Aufgaben, 8 davon Streckensymmetrale
+  { topic: 'symmetrie', name: 'Welche Linie ist s<sub>AB</sub>?', f: whichLineTask },
+  { topic: 'symmetrie', name: 'Wissensfrage', f: symFactTask },
+  { topic: 'symmetrie', name: 'Hälfte der Strecke', f: halfLenTask },
+  { topic: 'symmetrie', name: 'Konstruieren mit dem Zirkel', f: constructTask },
+  { topic: 'symmetrie', name: 'Gleich weit von A und B', f: () => TOPIC.symmetrie.gen(2) },
+  { topic: 'symmetrie', name: 'Halbierungspunkt (Nr. 739)', f: halfPointTask },
+  { topic: 'symmetrie', name: 'Schwimmbad am Fluss (Nr. 741)', f: riverTask },
+  { topic: 'symmetrie', name: 'Symmetrieachse finden (Nr. 742)', f: axisConceptTask },
+  { topic: 'symmetrie', name: 'Konstruieren mit dem Zirkel', f: constructTask },
+  { topic: 'symmetrie', name: 'Wissensfrage', f: symFactTask },
+  { topic: 'winkelsym', name: 'Winkelsymmetrale konstruieren', f: angleConstructTask },
+  { topic: 'winkelsym', name: 'Winkelsymmetrale', f: () => TOPIC.winkelsym.gen(2) },
+];
+const repTask = i => { const r = REP[i], t = r.f(); t.topic = r.topic; t.level = 4; return t; };
+
+{ // die neuen Aufgaben auch im normalen Üben
+  const t = TOPIC.symmetrie, old = t.gen;
+  t.book = 'H3 · S. 187–196 (3.2 Streckensymmetrale S. 189–192)';
+  t.gen = L => { const r = Math.random(); if (r < 0.12) return whichLineTask(); if (r < 0.2) return symFactTask(); if (r < 0.26) return halfLenTask(); return old(L); };
+  gen4('symmetrie', [whichLineTask, symFactTask, halfLenTask]);
+}
+</script>
+<script>
 /* ===== Mathe mit Euli – App-Logik ===== */
 const KEY = 'matheLehrer.v1';
-const APP_VER = '28.11.2026 09:18';
+const APP_VER = '28.11.2026 14:42';
 const AVATARS = ['🦊', '🐱', '🐼', '🦄', '🐰', '🐯', '🐸', '🐨', '🦋', '🐬', '🌸', '⭐'];
 const TITLES = ['Zahlen-Entdeckerin', 'Rechen-Lehrling', 'Bruch-Bändigerin', 'Mathe-Detektivin', 'Formel-Forscherin', 'Gleichungs-Heldin', 'Geometrie-Genie', 'Mathe-Profi', 'Mathe-Meisterin', 'Mathe-Legende'];
 const PRAISE = ['Super gemacht! 🌟', 'Richtig! Du bist spitze! 🎉', 'Genau so! 💪', 'Perfekt! ✨', 'Klasse, das sitzt! 🙌', 'Wow, richtig! 🚀', 'Bravo! 🦉', 'Toll gerechnet! 🧠'];
@@ -3488,7 +3566,7 @@ function mergeStates(a, b) {
   const [n, o] = (a.mod || 0) >= (b.mod || 0) ? [a, b] : [b, a], m = n;
   if ((o.setMod || 0) > (n.setMod || 0)) { m.profile = o.profile; m.settings = o.settings; m.setMod = o.setMod; }
   m.mod = Math.max(a.mod || 0, b.mod || 0);
-  ['xp', 'total', 'fixed', 'perfect', 'lessons'].forEach(k => m[k] = Math.max(a[k] || 0, b[k] || 0));
+  ['xp', 'total', 'fixed', 'perfect', 'lessons', 'repBest', 'repRuns'].forEach(k => m[k] = Math.max(a[k] || 0, b[k] || 0));
   for (const [id, t] of Object.entries(o.topics)) {
     const x = m.topics[id];
     if (!x || (t.seen || 0) > (x.seen || 0)) m.topics[id] = Object.assign({}, t, { lesson: t.lesson || !!(x && x.lesson) });
@@ -4082,6 +4160,7 @@ const VIEWS = {
       <div class="cta"><div style="flex:1;min-width:210px"><h2>${d.goal ? '🌟 Bonus-Runde' : '📅 Heutiges Training'}</h2><p>${g} gemischte Aufgaben · Aufwärmen, Wiederholen & Neues · ca. ${Math.round(g * 1.5)} Minuten</p></div>
         <button class="btn big" onclick="startDaily()">${d.n ? 'Weiter üben' : "Los geht's"} ▶</button></div>
       ${examCard()}
+      ${repCard()}
       ${verbCard()}
       ${newFocus.length ? `<div class="card" style="margin-bottom:18px;border-color:#84d8ff;box-shadow:0 4px 0 #b8e8ff"><div class="row" style="flex-wrap:nowrap;align-items:center"><div style="font-size:44px">${newFocus[0].icon}</div><div style="flex:1"><div class="small" style="font-weight:900;color:var(--blue-d);text-transform:uppercase;letter-spacing:.5px">🏫 Neu in der Schule</div><h3 style="margin:2px 0 4px">${newFocus[0].title}</h3><div class="muted small">Schau dir zuerst die Erklärung an – dann fällt das Üben viel leichter.</div></div></div><button class="btn blue" style="margin-top:12px" onclick="go('lesson','${newFocus[0].id}')">📖 Erklärung starten</button></div>` : ''}
       <div class="grid g2">
@@ -4162,7 +4241,7 @@ const VIEWS = {
 
   practice(sess) {
     const it = sess.list[sess.i];
-    const task = it.task || (it.verb ? verbTask(VERB.find(v => v.k === it.verb)) : makeTask(it.topic, it.lvl || levelOf(it.topic)));
+    const task = it.task || (it.rep !== undefined ? repTask(it.rep) : it.verb ? verbTask(VERB.find(v => v.k === it.verb)) : makeTask(it.topic, it.lvl || levelOf(it.topic)));
     let combo = 0; for (let k = sess.res.length - 1; k >= 0 && sess.res[k].ok && !sess.res[k].tries; k--) combo++;
     app().innerHTML = `<div class="task-wrap practice-task"><div class="focusbar"><button class="x-btn" onclick="quitPractice(${sess.i})" aria-label="Beenden">✕</button><div class="progress" title="Aufgabe ${sess.i + 1} von ${sess.list.length}"><i style="width:${sess.i / sess.list.length * 100}%"></i></div><div class="combo ${combo ? '' : 'zero'}" title="richtig hintereinander">🔥 ${combo}</div>${sess.limit ? '<div class="combo" id="clock" title="Zeit">⏱️</div>' : ''}</div><div id="tb"></div></div>`;
     if (sess.limit) { sess.t0 ||= Date.now(); clearInterval(VIEWS.clockT); const tick = () => { const c = $('#clock'); if (!c) return clearInterval(VIEWS.clockT); const left = sess.limit - Math.round((Date.now() - sess.t0) / 1000); c.textContent = '⏱️ ' + mmss(Math.abs(left)); c.style.color = left < 0 ? 'var(--bad)' : left < 120 ? '#d97e00' : ''; if (left < 0) c.title = 'Zeit ist um – rechne trotzdem fertig!'; }; tick(); VIEWS.clockT = setInterval(tick, 1000); }
@@ -4176,6 +4255,7 @@ const VIEWS = {
   summary(sess) {
     const ok = sess.res.filter(r => r.ok).length, n = sess.res.length, first = sess.res.filter(r => r.ok && !r.tries).length, xp = sess.res.reduce((a, r) => a + r.xp, 0);
     if (n && first === n && n >= 5) { S.perfect++; save(); checkBadges(); }
+    if (sess.mode === 'rep' && n === sess.list.length) { const sc = Math.round(sess.res.filter(r => r.ok && !r.tries).length / n * 100); S.repBest = Math.max(S.repBest || 0, sc); S.repRuns = (S.repRuns || 0) + 1; save(); }
     if (sess.mode === 'topic' && S.examDay && S.examDay.date === today() && S.examDay.topic === sess.topicId) { S.examDay.done = true; save(); }
     const ratio = n ? ok / n : 0, emoji = ratio >= .9 ? '🏆' : ratio >= .7 ? '🌟' : ratio >= .5 ? '💪' : '🌱';
     const msg = ratio >= .9 ? 'Unglaublich! Du bist eine echte Mathe-Heldin!' : ratio >= .7 ? 'Richtig stark! Man merkt, dass du übst.' : ratio >= .5 ? 'Gut gemacht! Jeder Fehler hat dir heute etwas beigebracht.' : 'Das war heute schwierig – und du hast trotzdem durchgehalten. Genau so wird man besser! 🌱';
@@ -4332,6 +4412,14 @@ function verbCard() {
     <div class="small" style="font-weight:900;color:var(--bad);text-transform:uppercase;letter-spacing:.5px">1. Schularbeit verbessern</div><h3 style="margin:2px 0 4px">${all ? 'Alle Fehler ausgebügelt! 🎉' : `${done} von ${VERB.length} Fehlern ausgebügelt`}</h3>
     <div class="mbar" style="height:12px"><i style="width:${done / VERB.length * 100}%"></i></div><div class="muted small">Jede Aufgabe, bei der du Punkte verloren hast – mit neuen Zahlen. Ausgebügelt ist sie, wenn sie ${VERB_NEED}-mal hintereinander beim 1. Versuch sitzt.</div></div></div>
     <button class="btn ${all ? 'ghost' : 'go'}" style="margin-top:12px" onclick="startVerb()">${all ? '🔁 Nochmal wiederholen' : '🔧 Weiter verbessern'}</button></div>`;
+}
+function startRep() { go('practice', { mode: 'rep', list: REP.map((_, i) => ({ topic: REP[i].topic, rep: i })), i: 0, res: [] }); }
+function repCard() {
+  const best = S.repBest || 0, runs = S.repRuns || 0, ok = best >= 85;
+  return `<div class="card" style="margin-bottom:18px;border-color:${ok ? '#86efac' : '#84d8ff'};box-shadow:0 4px 0 ${ok ? '#b6ec8e' : '#b8e8ff'}"><div class="row" style="flex-wrap:nowrap;align-items:center"><div style="font-size:44px">📏</div><div style="flex:1;min-width:0">
+    <div class="small" style="font-weight:900;color:var(--blue-d);text-transform:uppercase;letter-spacing:.5px">Wiederholung · Buch S. 189–192</div><h3 style="margin:2px 0 4px">Streckensymmetrale ${ok ? 'sitzt! ✅' : 'wiederholen'}</h3>
+    <div class="mbar" style="height:12px"><i style="width:${best}%"></i></div><div class="muted small">12 Aufgaben: erkennen, konstruieren, Halbierungspunkt, Schwimmbad am Fluss, Symmetrieachse – und zum Schluss die Winkelsymmetrale. ${runs ? `Bestes Ergebnis: <b>${best} %</b> beim 1. Versuch (${runs}× geübt).` : 'Ziel: 85 % beim 1. Versuch.'}</div></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn blue" onclick="go('lesson','symmetrie')">📖 Erst erklären</button><button class="btn ${ok ? 'ghost' : 'go'}" onclick="startRep()">${runs ? '🔁 Nochmal' : '▶ Wiederholung starten'}</button></div></div>`;
 }
 function startTopic(id, lvl) { go('practice', { mode: 'topic', topicId: id, list: Array.from({ length: 8 }, () => ({ topic: id, lvl })), i: 0, res: [] }); }
 function startMistakes() {
