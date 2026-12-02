@@ -358,6 +358,8 @@ body[data-focus] main:has(.kp2){padding-bottom:250px!important}
 @media (max-width:760px) and (max-height:700px){.practice-task .visual svg{max-height:27vh}.task .q{font-size:20px;line-height:1.4}}
 
 .key.del{-webkit-touch-callout:none}
+
+.mixed-in{display:inline-flex;align-items:center;gap:10px}.mixed-in>.ans{width:84px;font-size:1.3em}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#7c4dff">
@@ -3486,9 +3488,200 @@ const repTask = i => { const r = REP[i], t = r.f(); t.topic = r.topic; t.level =
 }
 </script>
 <script>
+/* ---------- C1.1 Brüche und ihre Schreibweisen (Buch S. 52–53, Nr. 190–199) – aktuell in der Schule ab 30.11.2026 ---------- */
+
+const MIX = (w, n, d) => `${w}${F(n, d)}`;  // gemischte Zahl
+const nennerWort = d => NENNER[d] || d + '-tel';
+
+// Kreis / Rechteck mit einzeln gefärbten Teilen (cells = Liste der gefärbten Indizes)
+function svgPieSet(n, on, size = 170, col = '#7c4dff', tap = false) {
+  const c = size / 2, R = size / 2 - 4; let p = '';
+  for (let i = 0; i < n; i++) {
+    const a1 = -Math.PI / 2 + i * 2 * Math.PI / n, a2 = a1 + 2 * Math.PI / n, f = v => v.toFixed(1);
+    p += `<path ${tap ? `data-i="${i}" style="cursor:pointer"` : ''} d="M${c},${c} L${f(c + R * Math.cos(a1))},${f(c + R * Math.sin(a1))} A${R},${R} 0 0 1 ${f(c + R * Math.cos(a2))},${f(c + R * Math.sin(a2))} Z" fill="${on.includes(i) ? col : '#fff'}" stroke="#2b2340" stroke-width="2"/>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="touch-action:manipulation">${p}</svg>`;
+}
+function svgGridSet(rows, cols, on, cell = 42, col = '#7c4dff', tap = false) {
+  let p = '';
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const i = r * cols + c;
+    p += `<rect ${tap ? `data-i="${i}" style="cursor:pointer"` : ''} x="${2 + c * cell}" y="${2 + r * cell}" width="${cell}" height="${cell}" fill="${on.includes(i) ? col : '#fff'}" stroke="#2b2340" stroke-width="2"/>`; }
+  return `<svg width="${cols * cell + 4}" height="${rows * cell + 4}" viewBox="0 0 ${cols * cell + 4} ${rows * cell + 4}" style="max-width:100%;touch-action:manipulation">${p}</svg>`;
+}
+const BFIGS = [{ k: 'grid', r: 3, c: 3 }, { k: 'grid', r: 4, c: 4 }, { k: 'grid', r: 2, c: 6 }, { k: 'grid', r: 3, c: 4 }, { k: 'grid', r: 3, c: 5 }, { k: 'grid', r: 2, c: 5 }, { k: 'pie', n: 12 }, { k: 'pie', n: 8 }, { k: 'pie', n: 6 }, { k: 'pie', n: 10 }];
+const figN = f => f.k === 'pie' ? f.n : f.r * f.c;
+const figSVG = (f, on, tap) => f.k === 'pie' ? svgPieSet(f.n, on, 180, '#7c4dff', tap) : svgGridSet(f.r, f.c, on, f.c > 4 ? 38 : 44, '#7c4dff', tap);
+
+// Nr. 190: Welcher Bruchteil ist färbig? (auch verstreut wie im Buch)
+function coloredTask() {
+  const f = pick(BFIGS), N = figN(f), k = rnd(1, N - 1), on = shuffle([...Array(N).keys()]).slice(0, k), g = gcd(k, N);
+  return T({ type: 'frac', q: 'Welcher Bruchteil des Ganzen ist <b>färbig</b> dargestellt?', visual: figSVG(f, on), answer: [k, N],
+    hints: ['Nenner: Zähle ALLE Teile – in so viele gleich große Teile ist das Ganze geteilt.', 'Zähler: Zähle nur die färbigen Teile.'],
+    steps: [`Das Ganze hat <b>${N}</b> gleich große Teile → Nenner ${N}`, `Färbig sind <b>${k}</b> Teile → Zähler ${k}`, `Bruchteil: <b>${F(k, N)}</b>${g > 1 ? ` (gekürzt ${F(k / g, N / g)} – beides ist richtig)` : ''}`],
+    traps: [{ n: N - k, d: N, msg: 'Das sind die <b>weißen</b> Teile. Gefragt ist der färbige Teil!' }, { n: k, d: N - k, msg: 'Der Nenner sind ALLE Teile zusammen – nicht nur die weißen.' }] });
+}
+
+// Nr. 191: Kennzeichne den Bruchteil färbig (antippen)
+function colorTask() {
+  let f, N, d; do { f = pick(BFIGS); N = figN(f); d = pick([2, 3, 4, 5, 6, 8, 10, 12].filter(x => N % x === 0)); } while (!d);
+  const z = rnd(1, d - 1), need = z * N / d; let on = [], el = null, lock = false, changed = () => {};
+  const draw = (cells = on) => { el.innerHTML = `<div class="row" style="justify-content:center">${figSVG(f, cells, !lock)}</div><div class="small muted" style="margin-top:6px">${lock ? '' : '👆 Tippe Teile an, um sie anzumalen (nochmal tippen = wegmachen)'} · färbig: <b>${cells.length}</b> von ${N}</div>`; };
+  return T({ type: 'custom', noMistake: true, q: `Male <b>${F(z, d)}</b> der Figur färbig an!`, answer: need, answerText: `${need} von ${N} Teilen (= ${F(z, d)})`,
+    mount(box, ch) { el = box; changed = ch; draw(); box.addEventListener('click', e => { const p = e.target.closest('[data-i]'); if (!p || lock) return; const i = +p.dataset.i; on = on.includes(i) ? on.filter(x => x !== i) : [...on, i]; draw(); changed(); }); },
+    check() {
+      if (!on.length) return { empty: true, msg: 'Tippe zuerst Teile an, um sie anzumalen 🖍️' };
+      if (on.length === need) return { ok: true };
+      if (on.length === z) return { ok: false, trap: { msg: `Du hast ${z} Teile angemalt – aber die Figur hat ${N} Teile, nicht ${d}! Teile zuerst: ${N} : ${d} = ${N / d} Teile sind ${F(1, d)}.` } };
+      return { ok: false, trap: { msg: `Du hast ${on.length} von ${N} Teilen angemalt. Rechne: ${F(1, d)} sind ${N} : ${d} = ${N / d} Teile.` } };
+    },
+    reveal(ok) { lock = true; if (!ok) on = [...Array(need).keys()]; draw(); },
+    hints: [`Die Figur hat ${N} gleich große Teile. Wie viele Teile sind ${F(1, d)}? Rechne ${N} : ${d}.`, `${F(1, d)} = ${N / d} Teile. Du brauchst ${F(z, d)}, also ${z} · ${N / d} Teile.`],
+    steps: [`Ganzes: ${N} Teile`, `${F(1, d)} = ${N} : ${d} = ${N / d} Teile`, `${F(z, d)} = ${z} · ${N / d} = <b>${need} Teile</b> anmalen`] });
+}
+
+// Nr. 192: Bruchteil einer Strecke a
+function svgSeg(a, d) {
+  const L = 280, x0 = 14, s = L / a; let ticks = '';
+  for (let i = 1; i < d; i++) ticks += `<line x1="${(x0 + i * L / d).toFixed(1)}" y1="34" x2="${(x0 + i * L / d).toFixed(1)}" y2="46" stroke="#2b2340" stroke-width="1.5"/>`;
+  return `<svg width="310" height="60" viewBox="0 0 310 60" style="max-width:100%"><text x="${x0 + L / 2}" y="22" text-anchor="middle" font-size="16" font-weight="800">a = ${fmt(a)} cm</text>
+    <line x1="${x0}" y1="40" x2="${x0 + L}" y2="40" stroke="#1c5fb8" stroke-width="3"/><line x1="${x0}" y1="30" x2="${x0}" y2="50" stroke="#1c5fb8" stroke-width="3"/><line x1="${x0 + L}" y1="30" x2="${x0 + L}" y2="50" stroke="#1c5fb8" stroke-width="3"/>${ticks}</svg>`;
+}
+function segTask(hard) {
+  let a, d, z, w;
+  do { a = pick([5, 5, 6, 8, 10, 12, 4]); d = pick([2, 4, 5, 10, 3, 6]); z = rnd(1, d - 1); w = hard && Math.random() < 0.5 ? 1 : 0; } while ((a * 10 * z) % d || (a * 10) % d || gcd(z, d) > 1);
+  const part = a * z / d, ans = Math.round((w * a + part) * 10) / 10, fr = w ? MIX(w, z, d) : F(z, d);
+  return T({ q: `Die Strecke a ist <b>${a} cm</b> lang. Wie lang ist <b>${fr} von a</b>?`, answer: ans, unit: 'cm', visual: svgSeg(a, d),
+    hints: [`Teile a zuerst in ${d} gleiche Teile: ${a} cm : ${d} = ?`, `${F(1, d)} von a = ${fmt(a / d)} cm. Jetzt mal ${z}${w ? ' – und das Ganze (a) dazu!' : '.'}`],
+    steps: [`${F(1, d)} von a = ${a} : ${d} = ${fmt(a / d)} cm`, ...(z > 1 ? [`${F(z, d)} von a = ${fmt(a / d)} · ${z} = ${fmt(part)} cm`] : []), ...(w ? [`${MIX(w, z, d)} von a = a + ${F(z, d)} von a = ${a} + ${fmt(part)} = ${fmt(ans)} cm`] : []), `<b>${fmt(ans)} cm</b> – im Heft: Strecke darunter zeichnen und nachmessen`],
+    traps: [...(z > 1 ? [{ v: Math.round((w * a + a / d) * 10) / 10, msg: `Das ist nur ${F(1, d)}. Du brauchst ${z} solche Teile!` }] : []), ...(w ? [{ v: part, msg: `Das ist nur ${F(z, d)} von a. Bei ${MIX(w, z, d)} kommt noch die ganze Strecke a (${a} cm) dazu!` }] : [])] });
+}
+
+// Nr. 193: Grundstück – welcher Teil bleibt übrig?
+function restTask() {
+  const P = [[1, 3], [1, 4], [1, 6], [1, 12], [1, 2]];
+  let parts, tw; do { parts = shuffle(P).slice(0, 3); tw = parts.reduce((s, [n, d]) => s + n * 12 / d, 0); } while (tw >= 12 || tw < 6);
+  const C = pick([
+    ['Familie Berger hat ein Grundstück.', ['das Wohnhaus', 'die Gemüsebeete', 'die Obstbäume'], 'Der Rest ist Wiese. Welcher Bruchteil des Grundstücks ist <b>Wiese</b>?', 'Wiese', (f, x) => `${f} der Fläche nimmt ${x} ein`],
+    ['Die Klasse plant den Wandertag.', ['das Wandern', 'die Busfahrt', 'das Mittagessen'], 'In der restlichen Zeit gibt es Spiele. Welcher Bruchteil der Zeit bleibt für <b>Spiele</b>?', 'Spiele', (f, x) => `${f} der Zeit braucht ${x}`],
+    ['Nicole teilt ihr Taschengeld ein.', ['Süßigkeiten', 'ein Buch', 'ein Geschenk'], 'Den Rest spart sie. Welchen Bruchteil <b>spart</b> sie?', 'Sparen', (f, x) => `${f} gibt sie für ${x} aus`]]);
+  const rest = reduce(12 - tw, 12);
+  return T({ type: 'frac', q: `${C[0]} ${parts.map(([n, d], i) => C[4](F(n, d), C[1][i])).join(', ')}. ${C[2]}`, answer: rest,
+    visual: `<div class="row" style="justify-content:center">${svgPieSet(12, [], 170)}</div><div class="small muted center">Der Kreis hat 12 gleiche Teile – rechne in Zwölftel um!</div>`,
+    hints: ['Rechne jeden Bruch in <b>Zwölftel</b> um: Wie viele der 12 Teile sind es?', `${parts.map(([n, d]) => `${F(n, d)} = ${F(n * 12 / d, 12)}`).join(', ')}. Wie viele Zwölftel bleiben übrig?`],
+    steps: [...parts.map(([n, d], i) => `${C[1][i]}: ${F(n, d)} = ${n * 12 / d} von 12 Teilen`), `zusammen: ${tw} Teile, übrig: 12 − ${tw} = ${12 - tw} Teile`, `${C[3]}: <b>${F(12 - tw, 12)}</b>${gcd(12 - tw, 12) > 1 ? ` = ${FA(rest)}` : ''}`],
+    traps: [{ n: tw, d: 12, msg: `Das sind die Teile, die schon verplant sind. Gesucht ist der <b>Rest</b>: 12 − ${tw}.` }] });
+}
+
+// Nr. 194/195: Bruchteile von Größen
+const UNITS = [{ big: 't', small: 'kg', f: 1000, ds: [2, 4, 5, 8, 10, 20, 100] }, { big: 'm', small: 'cm', f: 100, ds: [2, 4, 5, 10, 20, 25, 100] }, { big: 'kg', small: 'g', f: 1000, ds: [2, 4, 5, 8, 10] }, { big: 'km', small: 'm', f: 1000, ds: [2, 4, 5, 8, 10] }, { big: 'h', small: 'min', f: 60, ds: [2, 3, 4, 5, 6, 10, 12] }];
+function unitTask(hard) {
+  const u = pick(hard ? UNITS : UNITS.slice(0, 2)), d = pick(u.ds); let z; do z = rnd(1, d - 1); while (gcd(z, d) > 1);
+  const w = hard && Math.random() < 0.55 ? rnd(1, 10) : 0, one = u.f / d, ans = w * u.f + z * one, fr = w ? MIX(w, z, d) : F(z, d);
+  return T({ q: `Wie viel <b>${u.small}</b> sind ${fr} ${u.big}? <span class="small muted">(1 ${u.big} = ${u.f} ${u.small})</span>`, answer: ans, unit: u.small,
+    hints: [`Zuerst ${F(1, d)} ${u.big}: ${u.f} : ${d} = ?`, `${F(1, d)} ${u.big} = ${one} ${u.small} → mal ${z}${w ? `, dann noch ${w} · ${u.f} ${u.small} dazu` : ''}.`],
+    steps: [`${F(1, d)} ${u.big} = ${u.f} : ${d} = ${one} ${u.small}`, `${F(z, d)} ${u.big} = ${one} · ${z} = ${z * one} ${u.small}`, ...(w ? [`${w} ${u.big} = ${w * u.f} ${u.small} → ${w * u.f} + ${z * one} = ${ans} ${u.small}`] : []), `<b>${fmtN(ans)} ${u.small}</b>`],
+    traps: [...(w ? [{ v: z * one, msg: `Das sind nur die ${F(z, d)} ${u.big}. Die ${w} Ganzen (${w * u.f} ${u.small}) fehlen noch!` }] : []), ...(z > 1 ? [{ v: w * u.f + one, msg: `Das ist nur ${F(1, d)}. Mal ${z} nehmen!` }] : []), ...(u.f === 1000 ? [{ v: w * 100 + z * 100 / d, msg: `1 ${u.big} = <b>1000</b> ${u.small}, nicht 100.` }] : [])] });
+}
+
+// Nr. 196: unechter Bruch → gemischte Zahl (Eingabe: Ganze + Bruch)
+function toMixedTask(hard) {
+  const d = hard ? pick([6, 7, 8, 9, 10, 12, 20, 50, 100]) : pick([2, 3, 4, 5, 6, 8, 10]), w = hard ? rnd(1, d >= 50 ? 3 : 9) : rnd(1, 5), n = rnd(1, d - 1), tot = w * d + n;
+  return T({ type: 'mixed', q: `Schreibe als <b>gemischte Zahl</b>: ${F(tot, d)}`, answer: [w, n, d],
+    hints: [`Wie oft ist ${d} (der Nenner) in ${tot} (dem Zähler) enthalten?`, `${tot} : ${d} = ${w} Rest ${n}. Die Ganzen kommen nach vorne, der Rest in den Zähler, der Nenner bleibt ${d}.`],
+    steps: [`${tot} : ${d} = <b>${w}</b> Rest <b>${n}</b>`, `${w} Ganze und ${F(n, d)} Rest`, `${F(tot, d)} = <b>${MIX(w, n, d)}</b>`, `Probe: ${w} · ${d} + ${n} = ${tot} ✓`],
+    traps: [{ w: w - 1, n: n + d, d, msg: `In ${F(n + d, d)} steckt noch ein Ganzes! Der Rest muss kleiner als ${d} sein.` }] });
+}
+
+// Nr. 197: gemischte Zahl → Bruch
+function toImproperTask(hard) {
+  const d = hard ? pick([2, 3, 4, 5, 6, 7, 8, 10, 12]) : pick([2, 3, 4, 5, 6, 8]), w = hard ? rnd(4, 18) : rnd(1, 5); let z; do z = rnd(1, d - 1); while (gcd(z, d) > 1);
+  const n = w * d + z, tr = [{ n: w * z, d, msg: `Nicht ${w} · ${z}! Rechne <b>Ganze · Nenner + Zähler</b>.` }, { n: w + z, d, msg: `Ein Ganzes sind ${d} ${nennerWort(d)}. Rechne ${w} · ${d} + ${z}.` }];
+  if (w !== d) tr.push({ n, d: w, msg: `Der Zähler stimmt! 👍 Aber der <b>Nenner bleibt gleich</b> – es sind ${nennerWort(d)}, also ${d} unten.` });
+  return T({ type: 'frac', exact: true, q: `Schreibe als <b>Bruch</b>: ${MIX(w, z, d)}`, answer: [n, d],
+    hints: [`Wie viele ${nennerWort(d)} sind ${w} Ganze? ${w} · ${d} = ?`, `${w} · ${d} = ${w * d}, dazu noch ${z} → Zähler. Der Nenner bleibt ${d}.`],
+    steps: [`${w} Ganze = ${w} · ${d} = ${w * d} ${nennerWort(d)}`, `${w * d} + ${z} = ${n}`, `${MIX(w, z, d)} = <b>${F(n, d)}</b> (Nenner bleibt ${d})`], traps: tr });
+}
+
+// Nr. 198: Rechteck von 100 mm – welcher Bruchteil?
+function barPartTask() {
+  const S = pick([[['Wald', '#5fbf5a'], ['Landwirtschaft', '#e8d68a'], ['Alpines Grünland', '#a7dca0'], ['Dauersiedelraum', '#e5e1ee']], [['Schlafen', '#9db7f5'], ['Schule', '#f6c26b'], ['Freizeit', '#9be3b0'], ['Essen', '#f5a3a3']], [['Fußball', '#7cd0f5'], ['Schwimmen', '#9be3b0'], ['Tanzen', '#f5a3d5'], ['Reiten', '#f6c26b']]]);
+  const k = rnd(3, 4); let L; do { L = Array.from({ length: k - 1 }, () => rnd(11, 45)); } while (L.reduce((a, b) => a + b, 0) > 100 - 11);
+  L.push(100 - L.reduce((a, b) => a + b, 0)); const i = rnd(0, k - 1), px = 3; let x = 4, r = '';
+  L.forEach((l, j) => { r += `<rect x="${x}" y="4" width="${l * px}" height="56" fill="${S[j][1]}" stroke="#2b2340" stroke-width="2"/><text x="${x + l * px / 2}" y="30" text-anchor="middle" font-size="${l < 18 ? 10 : 12}" font-weight="800">${S[j][0].split(' ')[0]}</text><text x="${x + l * px / 2}" y="78" text-anchor="middle" font-size="13" font-weight="800" fill="#1c5fb8">${l} mm</text>`; x += l * px; });
+  const vis = `<svg width="312" height="104" viewBox="0 0 312 104" style="max-width:100%">${r}<text x="156" y="99" text-anchor="middle" font-size="13" font-weight="800">gesamt 100 mm</text></svg>`;
+  return T({ type: 'frac', q: `Das Rechteck ist <b>100 mm</b> lang und stellt das Ganze dar. Welcher Bruchteil ist <b>${S[i][0]}</b>?`, visual: vis, answer: [L[i], 100],
+    hints: ['Das Ganze sind 100 mm → Nenner 100.', `${S[i][0]} ist ${L[i]} mm lang → Zähler ${L[i]}.`], steps: [`Ganzes: 100 mm`, `${S[i][0]}: ${L[i]} mm`, `Bruchteil: <b>${F(L[i], 100)}</b>`],
+    traps: [{ n: 100, d: L[i], msg: 'Umgedreht! Der Teil kommt oben hin, das Ganze (100) unten.' }] });
+}
+
+// Nr. 199: natürliche Zahl als Bruch
+function wholeAsFracTask() {
+  const n = rnd(2, 12), d = rnd(2, 9);
+  if (Math.random() < 0.7) return T({ q: `Ergänze: <b>${n} = ${F('?', d)}</b> &nbsp; Welche Zahl gehört in den Zähler?`, answer: n * d,
+    hints: [`Ein Ganzes sind ${F(d, d)}. Wie viele ${nennerWort(d)} sind ${n} Ganze?`, `${n} · ${d} = ?`], steps: [`1 = ${F(d, d)}`, `${n} = ${n} · ${d} ${nennerWort(d)} = <b>${F(n * d, d)}</b>`],
+    traps: [{ v: n + d, msg: `Nicht plus! ${n} Ganze sind ${n} · ${d} ${nennerWort(d)}.` }, { v: n, msg: `${F(n, d)} ist kleiner als ${n}. Ein Ganzes sind schon ${d} ${nennerWort(d)}!` }] });
+  return T({ q: `Ergänze: <b>${n} = ${F(n, '?')}</b> &nbsp; Welche Zahl gehört in den Nenner?`, answer: 1, hints: ['Jede natürliche Zahl kann man als Bruch mit dem Nenner … schreiben?', `${n} : ? = ${n}`], steps: [`${n} : 1 = ${n}`, `${n} = <b><span class="fr"><span>${n}</span><span>1</span></span></b> – Nenner 1`] });
+}
+
+// Begriffe & Merke
+function conceptTask() {
+  const d = rnd(3, 12), z = rnd(1, d - 1), r = rnd(1, 5);
+  if (r === 1) { const w = pick(['Zähler', 'Nenner', 'Bruchstrich']); const what = { Zähler: `die Zahl <b>oben</b> (${z})`, Nenner: `die Zahl <b>unten</b> (${d})`, Bruchstrich: 'der <b>Strich</b> in der Mitte' }[w];
+    return CHOICE(`Im Bruch ${F(z, d)}: Wie heißt ${what}?`, ['Zähler', 'Nenner', 'Bruchstrich', 'Ganzes'], w, ['Der Nenner nennt, in wie viele Teile geteilt wird. Der Zähler zählt die Teile.'], [`Zähler oben, Bruchstrich in der Mitte, Nenner unten → <b>${w}</b>`]); }
+  if (r === 2) return T({ q: `Der Bruch ${F(z, d)}: In wie viele gleich große Teile wird das Ganze geteilt?`, answer: d, hints: ['Das sagt der Nenner (unten).'], steps: [`Nenner = ${d} → <b>${d} Teile</b>`, `davon sind ${z} gemeint (Zähler)`], traps: [{ v: z, msg: 'Das ist der Zähler – er sagt, wie viele Stücke <b>gemeint</b> sind.' }] });
+  if (r === 3) { const n = pick([rnd(1, d - 1), d, rnd(d + 1, 2 * d + 3)]), a = n < d ? 'kleiner als 1 Ganzes' : n === d ? 'genau 1 Ganzes' : 'größer als 1 Ganzes';
+    return CHOICE(`Ist ${F(n, d)} kleiner als, genau oder größer als 1 Ganzes?`, ['kleiner als 1 Ganzes', 'genau 1 Ganzes', 'größer als 1 Ganzes'], a, ['Vergleiche Zähler und Nenner.', 'Zähler kleiner als Nenner → kleiner als 1. Gleich → genau 1. Größer → größer als 1.'], [`Zähler ${n} ${n < d ? '<' : n === d ? '=' : '>'} Nenner ${d} → <b>${a}</b>`]); }
+  if (r === 4) { const B = [rnd(d + 1, 2 * d - 1), d], A = [rnd(1, d - 1), d], C = [d, d], D = [rnd(1, d), d + 1], txt = ([a, b]) => `${a}/${b}`;
+    return CHOICE('Welcher Bruch ist <b>größer als 1 Ganzes</b> und kann als gemischte Zahl geschrieben werden?', shuffle([A, B, C, D].map(txt)), txt(B), ['Der Zähler muss größer sein als der Nenner.'], [`${FA(B)}: Zähler ${B[0]} > Nenner ${B[1]} → größer als 1`, `${FA(C)} ist genau 1 Ganzes`],
+      { traps: [{ v: txt(C), msg: `${d}/${d} ist <b>genau</b> 1 Ganzes – nicht größer.` }] }); }
+  return T({ q: `Der Bruch ${F(z, d)}: Wie viele Stücke sind <b>gemeint</b>?`, answer: z, hints: ['Das sagt der Zähler (oben).'], steps: [`Zähler = <b>${z}</b>`], traps: [{ v: d, msg: 'Das ist der Nenner – er sagt, in wie viele Teile geteilt wird.' }] });
+}
+
+/* ---------- Thema umbauen ---------- */
+{
+  const old = TOPIC.bruch, oldGen = old.gen;
+  upsert({ id: 'bruch', title: 'Brüche & ihre Schreibweisen', icon: '🍕', desc: 'Zähler & Nenner, Bruchteile anmalen, von Strecken & Größen, gemischte Zahlen',
+    book: 'C1.1 · S. 52–53 (Nr. 190–199)',
+    lesson: [
+      { h: 'Opa Gustav teilt einen Apfel', html: `<div class="story">🍎 Opa Gustav schneidet einen Apfel in zwei Hälften. Jede Hälfte teilt er wieder und erhält <b>4 Viertel</b>. Für Leoni teilt er weiter in <b>8 Achtel</b>. Sie isst 3 Stücke – also <b>3 Achtel</b> eines ganzen Apfels.</div>
+        <div class="row" style="justify-content:center;gap:10px">${[[1, 1, '1 Ganzes'], [1, 2, F(1, 2)], [1, 4, F(1, 4)], [3, 8, F(3, 8)]].map(([k, n, l]) => `<div class="center">${svgPie(k, n, 74, '#e5484d')}<div style="font-weight:900">${l}</div></div>`).join('')}</div>
+        <div class="merke">Gleiche Bruchteile sind immer <b>gleich groß</b>. Man zeichnet sie als Kreise, Strecken oder Rechtecke.</div>` },
+      { h: 'Zähler, Bruchstrich, Nenner', html: `<div class="row" style="justify-content:center;align-items:center;gap:14px;font-size:22px"><span style="font-size:40px">${F(3, 8)}</span><div style="text-align:left;line-height:1.5"><span style="color:#0f9d58;font-weight:900">↖ Zähler</span><br><b>← Bruchstrich</b><br><span style="color:#1c5fb8;font-weight:900">↙ Nenner</span></div></div>
+        <div class="merke">Der Bruch ${F(3, 8)} gibt an, dass ein Ganzes in <b>8 Teile</b> (<span style="color:#1c5fb8">Nenner</span>) geteilt wird und <b>3 solche Stücke</b> (<span style="color:#0f9d58">Zähler</span>) gemeint sind.</div>
+        <p>Merksatz: <i>„Der Nenner nennt, der Zähler zählt.“</i></p>`, widget: 'pie' },
+      { h: 'Bruchteil einer Strecke (Nr. 192)', html: `<p>Die Strecke a ist 5 cm lang. Wie lang ist ${F(3, 5)} von a?</p>${svgSeg(5, 5)}
+        <div class="merke"><b>1.</b> Durch den Nenner teilen: 5 cm : 5 = 1 cm → das ist ${F(1, 5)}<br><b>2.</b> Mal den Zähler: 1 cm · 3 = <b>3 cm</b> → das ist ${F(3, 5)}</div>
+        <p>${F(1, 2)} von a = 2,5 cm &nbsp;·&nbsp; ${F(1, 10)} von a = 0,5 cm &nbsp;·&nbsp; ${MIX(1, 1, 10)} von a = 5 + 0,5 = 5,5 cm</p>` },
+      { h: 'Kleiner, gleich oder größer als 1 Ganzes', html: `<div>${svgBar(1, 5, 250, 34)} &nbsp;<b>${F(1, 5)} &lt; 1</b></div><div>${svgBar(5, 5, 250, 34)} &nbsp;<b>${F(5, 5)} = 1</b></div><div>${svgBar(5, 5, 250, 34)}${svgBar(1, 5, 50, 34)} &nbsp;<b>${F(6, 5)} &gt; 1</b></div>
+        <div class="merke">Zähler <b>kleiner</b> als Nenner → kleiner als 1 Ganzes (${F(3, 4)}, ${F(4, 7)})<br>Zähler <b>gleich</b> Nenner → genau 1 Ganzes (${F(2, 2)}, ${F(11, 11)})<br>Zähler <b>größer</b> als Nenner → größer als 1 Ganzes (${F(9, 8)}, ${F(15, 2)}) – kann als <b>gemischte Zahl</b> geschrieben werden: ${F(9, 8)} = ${MIX(1, 1, 8)}</div>` },
+      { h: 'Gemischte Zahl ↔ Bruch (Nr. 196, 197)', html: `<p><b>Bruch → gemischte Zahl</b> (wie im Buch): ${F(38, 12)}<br>Wie oft ist 12 (Nenner) in 38 (Zähler) enthalten? 38 : 12 = <b>3</b> Rest <b>2</b> → ${F(38, 12)} = <b>${MIX(3, 2, 12)}</b></p>
+        <p><b>Gemischte Zahl → Bruch:</b> ${MIX(8, 6, 7)} → 8 · 7 + 6 = 62 → <b>${F(62, 7)}</b></p>
+        <div class="oops">Zwei typische Fehler aus der Hausübung:<br>❌ ${MIX(8, 6, 7)} = ${F(62, 8)} → der <b>Nenner bleibt gleich</b>: ${F(62, 7)} ✅<br>❌ ${F(111, 50)} = ${MIX(1, 11, 50)} → 50 passt <b>zweimal</b> in 111: ${MIX(2, 11, 50)} ✅<br>Darum immer die <b>Probe</b>: 2 · 50 + 11 = 111 ✓</div>` },
+      { h: 'Bruchteile von Größen (Nr. 194, 195)', html: `<div class="merke">1 t = 1000 kg → ${F(1, 4)} t = 1000 kg : 4 = <b>250 kg</b><br>1 m = 100 cm → ${F(7, 10)} m = 100 : 10 · 7 = <b>70 cm</b><br>${MIX(1, 3, 8)} t = 1000 kg + 3 · 125 kg = <b>1375 kg</b></div>
+        <p><b>Ganze Zahl als Bruch (Nr. 199):</b> 5 = ${F(5, 1)} = ${F(10, 2)} = ${F(15, 3)} = ${F(20, 4)} – ein Ganzes sind ${F(3, 3)}, also sind 5 Ganze ${F(15, 3)}.</p>` },
+    ],
+    gen(L) {
+      const r = Math.random();
+      if (L === 1) return pick([coloredTask, conceptTask, conceptTask, () => segTask(false), () => unitTask(false), () => oldGen(1)])();
+      if (L === 2) return pick([colorTask, coloredTask, () => segTask(false), () => unitTask(false), () => toMixedTask(false), () => toImproperTask(false), wholeAsFracTask, conceptTask])();
+      return r < 0.1 ? oldGen(3) : pick([colorTask, restTask, barPartTask, () => segTask(true), () => unitTask(true), () => toMixedTask(true), () => toImproperTask(true), wholeAsFracTask])();
+    } });
+  TOPIC.bruch = TOPICS.find(t => t.id === 'bruch');
+  gen4('bruch', [colorTask, restTask, barPartTask, () => segTask(true), () => unitTask(true), () => toMixedTask(true), () => toImproperTask(true), wholeAsFracTask, coloredTask]);
+}
+
+/* ---------- Schulstand 2.12.2026: Brüche dazu ---------- */
+BOOK.examDefault = { date: '2027-01-11', name: '2. Schularbeit', topics: ['bruch', 'symmetrie', 'winkelsym', 'teilbar', 'primzahlen', 'ggtkgv', 'ganz', 'ganzrech', 'winkel', 'parallelwinkel', 'koordinaten'] };
+BOOK.examVer = 5;
+BOOK.defaultFocus = ['bruch', 'symmetrie', 'winkelsym', 'winkel', 'ganzrech', 'ganz', 'teilbar', 'ggtkgv', 'koordinaten'];
+BOOK.focusVer = 6;
+BOOK.boost = Object.assign({}, BOOK.boost, { bruch: 2.2 });
+BOOK.lessonVer = Object.assign({}, BOOK.lessonVer, { bruch: 2 });  // neue Erklärung → als „Neu in der Schule“ zeigen
+</script>
+<script>
 /* ===== Mathe mit Euli – App-Logik ===== */
 const KEY = 'matheLehrer.v1';
-const APP_VER = '28.11.2026 14:42';
+const APP_VER = '02.12.2026 16:18';
 const AVATARS = ['🦊', '🐱', '🐼', '🦄', '🐰', '🐯', '🐸', '🐨', '🦋', '🐬', '🌸', '⭐'];
 const TITLES = ['Zahlen-Entdeckerin', 'Rechen-Lehrling', 'Bruch-Bändigerin', 'Mathe-Detektivin', 'Formel-Forscherin', 'Gleichungs-Heldin', 'Geometrie-Genie', 'Mathe-Profi', 'Mathe-Meisterin', 'Mathe-Legende'];
 const PRAISE = ['Super gemacht! 🌟', 'Richtig! Du bist spitze! 🎉', 'Genau so! 💪', 'Perfekt! ✨', 'Klasse, das sitzt! 🙌', 'Wow, richtig! 🚀', 'Bravo! 🦉', 'Toll gerechnet! 🧠'];
@@ -3580,6 +3773,7 @@ function mergeStates(a, b) {
   m.notes = Object.assign({}, o.notes, n.notes);
   m.fixedMids = [...new Set([...(a.fixedMids || []), ...(b.fixedMids || [])])].slice(-300);
   m.mClear = Math.max(a.mClear || 0, b.mClear || 0);
+  m.lessonSeen = Object.assign({}, o.lessonSeen); for (const [k, v] of Object.entries(n.lessonSeen || {})) m.lessonSeen[k] = Math.max(v, m.lessonSeen[k] || 0);
   m.verbDone = [...new Set([...(a.verbDone || []), ...(b.verbDone || [])])];
   const seen = new Set(), done = new Set(m.fixedMids);
   m.mistakes = [...a.mistakes, ...b.mistakes].filter(x => !seen.has(x.mid) && seen.add(x.mid) && !done.has(x.mid) && +String(x.mid).slice(0, 13) > m.mClear)
@@ -3825,11 +4019,12 @@ function answerHTML(t) {
   if (t.type === 'set') return `<span>${t.setPre}</span><input class="ans" data-s autocomplete="off" style="width:min(380px,62vw);text-align:left" aria-label="Zahlen mit Beistrich getrennt"><span>${t.setPost || '}'}</span>`;
   if (t.type === 'point') return `${t.pre ? `<span>${t.pre}</span>` : ''}<span>(</span><input class="ans" data-x inputmode="decimal" autocomplete="off" style="width:90px" aria-label="x-Koordinate"><span>|</span><input class="ans" data-y inputmode="decimal" autocomplete="off" style="width:90px" aria-label="y-Koordinate"><span>)</span>`;
   if (t.type === 'grid' || t.type === 'line') return `<div data-pick style="width:100%;text-align:center"></div><div class="small muted" style="width:100%;text-align:center">👆 Klicke auf die richtige Stelle</div>`;
+  if (t.type === 'mixed') return `<div class="mixed-in"><input class="ans" data-w inputmode="numeric" autocomplete="off" aria-label="Ganze"><div class="frac-in"><input class="ans" data-n inputmode="numeric" autocomplete="off" aria-label="Zähler"><div class="line"></div><input class="ans" data-d inputmode="numeric" autocomplete="off" aria-label="Nenner"></div></div><div class="small muted" style="width:100%;text-align:center">links die Ganzen, rechts der Bruch</div>`;
   if (t.type === 'frac') return `<div class="frac-in"><input class="ans" data-n inputmode="numeric" autocomplete="off" aria-label="Zähler"><div class="line"></div><input class="ans" data-d inputmode="numeric" autocomplete="off" aria-label="Nenner"></div>`;
   return `${t.pre ? `<span>${t.pre}</span>` : ''}<input class="ans" data-a inputmode="decimal" autocomplete="off" aria-label="Antwort">${t.unit ? `<span>${t.unit}</span>` : ''}`;
 }
 const fmtS = x => x < 0 ? '−' + fmt(-x) : fmt(x);
-const answerText = t => t.type === 'frac' ? FA(t.answer) : t.type === 'num' ? `${t.pre ? t.pre + ' ' : ''}${fmtS(t.answer)} ${t.unit || ''}`
+const answerText = t => t.type === 'frac' ? FA(t.answer) : t.type === 'mixed' ? `${t.answer[0]}${F(t.answer[1], t.answer[2])}` : t.type === 'num' ? `${t.pre ? t.pre + ' ' : ''}${fmtS(t.answer)} ${t.unit || ''}`
   : t.type === 'set' ? (t.ordered ? t.answer.map(fmtS).join(' &lt; ') : `{${t.answer.map(fmtS).join(', ')}${t.setPost ? ', …' : ''}}`)
   : t.type === 'prod' ? `${t.pre} = ${t.answer.join(' · ')}`
   : t.type === 'multi' ? t.answer.join(' &nbsp;·&nbsp; ') : t.type === 'custom' ? t.answerText
@@ -3896,6 +4091,17 @@ function evaluate(t, box, picked) {
     // Sachaufgabe richtig gerechnet, nur das Minus vergessen („9 Grad unter null“) → kein Fehlversuch
     if (!ok && !trap && t.answer < 0 && v === -t.answer && /°C|m|€/.test(t.unit || '')) return { partial: `Die Zahl ${v} stimmt! 👍 Aber ${t.unit === '€' ? 'Schulden' : 'unter null'} schreibt man mit <b>Minus</b>: −${v}` };
     return { ok, trap };
+  }
+  if (t.type === 'mixed') {
+    const wr = $('[data-w]', box).value.trim(), w = wr === '' ? 0 : parseNum(wr), n = parseNum($('[data-n]', box).value), d = parseNum($('[data-d]', box).value);
+    if (w === null || n === null || d === null) return { empty: true, msg: 'Fülle die Ganzen, den Zähler und den Nenner aus ✏️' };
+    if (d === 0) return { empty: true, msg: 'Durch 0 kann man nicht teilen 😉' };
+    const [aw, an, ad] = t.answer, tot = aw * ad + an;
+    if (w === aw && n * ad === an * d) return { ok: true };
+    const tr = t.traps.find(x => x.w === w && x.n === n && x.d === d); if (tr) return { ok: false, trap: tr };
+    if ((w * d + n) * ad === tot * d) return n >= d ? { partial: `Der Wert stimmt – aber in ${F(n, d)} steckt noch ein Ganzes! Der Rest muss kleiner als der Nenner sein.` } : { partial: 'Der Wert stimmt! 👍 Schreib es als gemischte Zahl: <b>Ganze vorne</b>, der Rest als Bruch.' };
+    if (d !== ad) return { ok: false, trap: { msg: `Der <b>Nenner bleibt gleich</b> – es bleiben ${ad} unten.` } };
+    return { ok: false, trap: { msg: `Mach die Probe: ${w} · ${d} + ${n} = ${w * d + n} – es soll aber ${tot} herauskommen.` } };
   }
   const n = parseNum($('[data-n]', box).value), dr = $('[data-d]', box).value.trim(), d = dr === '' ? 1 : parseNum(dr);
   if (n === null || d === null) return { empty: true };
@@ -3995,6 +4201,7 @@ function mountTask(box, t, { onResult, onNext, nextLabel = 'Weiter ➜', test = 
   inputs.forEach((i, k) => i.addEventListener('keydown', e => {
     if (e.key !== 'Enter') return; e.preventDefault();
     if ((t.type === 'frac' || t.type === 'point') && k === 0 && !inputs[1].value) return inputs[1].focus();
+    if (t.type === 'mixed' && k < 2 && !inputs[k + 1].value) return inputs[k + 1].focus();
     check();
   }));
   setTimeout(() => inputs[0]?.focus(), 80);
@@ -4004,8 +4211,8 @@ function mountTask(box, t, { onResult, onNext, nextLabel = 'Weiter ➜', test = 
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 const buzz = p => { if (S.settings.sound) try { navigator.vibrate?.(p); } catch (e) { } };
 function keypadHTML(t) {
-  if (!TOUCH || !['num', 'frac', 'set', 'point', 'prod'].includes(t.type || 'num')) return '';
-  const multi = t.type === 'frac' || t.type === 'point', K = (k, l = k, c = '') => `<button type="button" class="key ${c}" data-k="${k}" aria-label="${l}">${l}</button>`;
+  if (!TOUCH || !['num', 'frac', 'mixed', 'set', 'point', 'prod'].includes(t.type || 'num')) return '';
+  const multi = t.type === 'frac' || t.type === 'point' || t.type === 'mixed', K = (k, l = k, c = '') => `<button type="button" class="key ${c}" data-k="${k}" aria-label="${l}">${l}</button>`;
   const op = t.type === 'prod' ? K('·', '·', 'fn') : K('−', '−', 'fn'), sep = t.type === 'prod' ? K('²', 'x²', 'fn') : K(',', ',', 'fn'), nx = multi ? K('next', t.type === 'frac' ? '⇅' : '⇥', 'fn') : '';
   // mit Zeichnung: flache Tastatur in 2 Reihen, damit die Zeichnung sichtbar bleibt
   if (t.visual) return `<div class="keypad kp2" data-kp>${['1', '2', '3', '4', '5'].map(x => K(x)).join('')}${sep}${K('del', '⌫', 'fn del')}${['6', '7', '8', '9', '0'].map(x => K(x)).join('')}${op}${nx || K(' ', '␣', 'fn')}</div>`;
@@ -4054,6 +4261,8 @@ function examTopicToday() {
 }
 // Was bei der Schularbeit auf Papier kommt und die App nicht abprüfen kann
 const PAPER = [
+  ['🍕', 'Brüche <b>anmalen</b>: Kreis in 12 Teile, dann ⅓ rot, ⅙ blau, ¼ grün – welcher Teil bleibt weiß? Danach 5 Strecken zeichnen: ½, ⅒, ⅗, 1⅒ und 1½ von a = 5 cm', 'Nr. 191–193'],
+  ['🔁', 'Gemischte Zahlen mit <b>Probe</b>: ¹¹¹⁄₅₀ und ⁸³⁄₂₀ als gemischte Zahl, 8⁶⁄₇ und 14¾ als Bruch. Probe: Ganze · Nenner + Zähler = ?', 'Nr. 196, 197'],
   ['📄', '<b>Falten verstehen:</b> Auf ein Blatt zwei Punkte A und B zeichnen, so falten, dass A genau auf B liegt, Faltlinie nachzeichnen → das ist die Streckensymmetrale. Dann einen Winkel aufs Blatt zeichnen und so falten, dass die Schenkel aufeinander liegen → Winkelsymmetrale. Mit dem Geodreieck nachmessen: beide Hälften gleich groß?', 'H3.2–3.3'],
   ['📐', '<b>Winkelsymmetrale konstruieren:</b> α = 70° und α = 120° zeichnen, Bogen um S, Bögen um A und B mit gleichem Radius, Schnittpunkt mit S verbinden, w beschriften. Kontrolle mit dem Geodreieck: 35° + 35° bzw. 60° + 60°', 'H3.3'],
   ['📍', 'Nr. 739 a–c: Strecke einzeichnen, Streckensymmetrale konstruieren, Halbierungspunkt H ablesen. Lösungen: a) H = (−2|−1) · b) H = (−2|−1) · c) H = (2|−2) · d) (1|−2) · e) (3|−2) · f) (−2|−1)', 'Nr. 739'],
@@ -4152,7 +4361,7 @@ const VIEWS = {
       : d.n > 0 ? `Weiter geht's, ${n}! Noch <b>${g - d.n} Aufgaben</b> bis zum Tagesziel.`
         : st > 0 ? `Hallo ${n}! Du hast <b>${st} ${st === 1 ? 'Tag' : 'Tage'}</b> hintereinander geübt 🔥 – heute machen wir weiter!`
           : `Hallo ${n}! Schön, dass du da bist. Heute schaffen wir ${g} Aufgaben zusammen – Schritt für Schritt.`;
-    const newFocus = S.settings.focus.map(id => TOPIC[id]).filter(t => t && !tp(t.id).lesson);
+    const newFocus = S.settings.focus.map(id => TOPIC[id]).filter(t => t && (!tp(t.id).lesson || ((BOOK.lessonVer || {})[t.id] || 0) > ((S.lessonSeen || {})[t.id] || 0)));
     const R = 50, C = 2 * Math.PI * R;
     app().innerHTML = `<div class="hero"><div class="say">${euli(d.goal ? 'cheer' : 'wave', 92, 'bob')}<div class="bubble">${msg}</div></div>
       <svg class="ring" viewBox="0 0 120 120" aria-label="Heute ${d.n} von ${g} Aufgaben"><circle cx="60" cy="60" r="${R}" fill="#fff" stroke="#e7e2f3" stroke-width="13"/><circle cx="60" cy="60" r="${R}" fill="none" stroke="${d.goal ? '#ffc800' : '#58cc02'}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${C * pct} ${C}" transform="rotate(-90 60 60)"/><text x="60" y="60" text-anchor="middle" font-size="27" font-weight="900" fill="#2b2340">${d.n}/${g}</text><text x="60" y="81" text-anchor="middle" font-size="13" font-weight="800" fill="#77708f">heute</text></svg></div>
@@ -4428,6 +4637,7 @@ function startMistakes() {
 }
 function finishLesson(id) {
   const note = $('#note')?.value.trim(); if (note) S.notes[id] = note; else delete S.notes[id];
+  if ((BOOK.lessonVer || {})[id]) S.lessonSeen = Object.assign({}, S.lessonSeen, { [id]: BOOK.lessonVer[id] });
   const s = tp(id); if (!s.lesson) { s.lesson = true; S.lessons++; S.xp += 15; toast('📖 Erklärung geschafft! <b>+15 XP</b>'); }
   save(); checkBadges(); startTopic(id);
 }
